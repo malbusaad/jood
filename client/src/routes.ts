@@ -7,8 +7,7 @@ export interface NavItem {
 export const publicPages: NavItem[] = [
   { path: "/", label: "الرئيسية" },
   { path: "/amenities", label: "المرافق والخدمات" },
-  { path: "/gallery", label: "معرض الصور" },
-  { path: "/video", label: "الفيديو التعريفي" },
+  { path: "/gallery", label: "الصور والفيديو" },
   { path: "/booking", label: "الأسعار والحجز" },
   { path: "/terms", label: "الشروط والتعليمات" },
   { path: "/faq", label: "الأسئلة الشائعة" },

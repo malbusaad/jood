@@ -65,10 +65,19 @@ describe("home page", () => {
     expect(document.head.querySelector('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/api/public/site-images/icon?v=2");
   });
 
-  it("plays the intro video from a YouTube link", async () => {
-    renderApp("/video", { site: { ...siteFixture, media: { ...siteFixture.media, video: { kind: "iframe", src: "https://www.youtube-nocookie.com/embed/abc123def?rel=0" } } } });
+  it("shows the intro video at the top of the gallery (old /video links land there)", async () => {
+    const withVideo = { site: { ...siteFixture, media: { ...siteFixture.media, video: { kind: "iframe" as const, src: "https://www.youtube-nocookie.com/embed/abc123def?rel=0" } } } };
+    renderApp("/video", withVideo);
     const frame = await screen.findByTitle("الفيديو التعريفي لاستراحة الجود");
     expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/abc123def?rel=0");
+    expect(screen.getByRole("heading", { level: 1, name: "الصور والفيديو" })).toBeInTheDocument();
+  });
+
+  it("puts the video with the photos on the home page and drops the separate section", async () => {
+    renderApp("/", { site: { ...siteFixture, media: { ...siteFixture.media, video: { kind: "iframe" as const, src: "https://www.youtube-nocookie.com/embed/abc123def?rel=0" } } } });
+    await screen.findByTitle("الفيديو التعريفي لاستراحة الجود");
+    expect(screen.queryByRole("heading", { name: "الفيديو التعريفي" })).toBeNull();
+    expect(screen.queryByLabelText("الفيديو التعريفي قريبًا")).toBeNull();
   });
 
   it("shows check-in and check-out times from settings", async () => {
@@ -114,8 +123,10 @@ describe("routing", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("الصفحة غير موجودة");
   });
 
-  it("defines the nine public catalog pages (prices and booking are one page)", () => {
-    expect(publicPages).toHaveLength(9);
+  it("defines the eight public catalog pages (prices and booking are one page; the video is in the gallery)", () => {
+    expect(publicPages).toHaveLength(8);
+    expect(publicPages.find((p) => p.path === "/gallery")?.label).toBe("الصور والفيديو");
+    expect(publicPages.some((p) => p.path === "/video")).toBe(false);
     expect(publicPages.find((p) => p.path === "/booking")?.label).toBe("الأسعار والحجز");
     expect(publicPages.some((p) => p.path === "/pricing")).toBe(false);
   });
