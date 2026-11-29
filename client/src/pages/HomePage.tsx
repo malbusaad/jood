@@ -150,22 +150,16 @@ export default function HomePage() {
       {/* الصور */}
       <section className="mx-auto max-w-6xl px-4 py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading eyebrow="معرض الصور" title="لمحات من الاستراحة" />
+          <SectionHeading eyebrow="الصور والفيديو" title="لمحات من الاستراحة" />
           <MoreLink to="/gallery">المعرض كاملًا</MoreLink>
         </div>
-        <div className="mt-12">
-          <GalleryGrid images={site.media.gallery.slice(0, 6)} />
-        </div>
-      </section>
-
-      {/* الفيديو */}
-      <section className="relative isolate overflow-hidden bg-jood-green py-24 text-jood-beige">
-        <Pattern className="-z-10 text-jood-gold" opacity={0.05} />
-        <div className="mx-auto max-w-5xl px-4">
-          <SectionHeading eyebrow="جولة مرئية" title="الفيديو التعريفي" tone="dark" center />
+        {site.media.video && (
           <Reveal className="mt-12">
             <VideoBlock url={site.media.videoUrl} poster={site.media.heroImageUrl} video={site.media.video} />
           </Reveal>
+        )}
+        <div className="mt-12">
+          <GalleryGrid images={site.media.gallery.slice(0, 6)} />
         </div>
       </section>
 
