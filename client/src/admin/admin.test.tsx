@@ -1182,3 +1182,41 @@ describe("booking marked «مكتمل» before its stay ended", () => {
     await waitFor(() => expect(calls.find((c) => c.path.endsWith("/status"))?.body).toMatchObject({ status: "CONFIRMED" }));
   });
 });
+
+describe("parts and full-only days", () => {
+  const amenities = [{ id: "a1", name: "المجلس الداخلي" }, { id: "a2", name: "دورات مياه المجلس" }, { id: "a3", name: "الخيمة" }, { id: "a4", name: "الحديقة" }];
+  const resources = { resources: [{ id: "full", slug: "full", name: "الاستراحة كاملة", kind: "FULL", active: true, sortOrder: 0, description: null, amenities: amenities.map((a) => ({ amenity: { ...a, available: true } })), pricingRules: [{ id: "p", active: true }] }], conflicts: [] };
+  const policy = { unpaidExpiryHours: 15, securityDeposit: 500, maxAdvanceDays: 365, maxNights: 7, depositPercent: 50, fullOnlyWeekdays: [] };
+
+  it("creates «الاستراحة كاملة ما عدا…» by choosing only what is excluded", async () => {
+    const calls = mockAdminApi({
+      "GET /api/admin/resources": () => [200, resources],
+      "GET /api/admin/amenities": () => [200, amenities],
+      "GET /api/admin/settings": () => [200, { bookingPolicy: policy }],
+      "POST /api/admin/resources": () => [201, {}],
+    }, OWNER);
+    renderAt("/admin/resources");
+    fireEvent.click(await screen.findByRole("button", { name: /جزء جديد/ }));
+    fireEvent.change(screen.getByLabelText(/^الاسم/), { target: { value: "الاستراحة بدون المجلس الداخلي" } });
+    fireEvent.click(screen.getByRole("radio", { name: /الاستراحة كاملة ما عدا/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "المجلس الداخلي" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "دورات مياه المجلس" }));
+    expect(screen.getByText(/يشمل 2 مرفقًا/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "حفظ" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "الاستراحة بدون المجلس الداخلي", allExcept: true, amenityIds: ["a1", "a2"], slug: expect.stringMatching(/^part-[a-z0-9]+$/) }));
+  });
+
+  it("saves Thursday to Saturday as full-booking-only days, keeping the rest of the policy", async () => {
+    const calls = mockAdminApi({
+      "GET /api/admin/resources": () => [200, resources],
+      "GET /api/admin/amenities": () => [200, amenities],
+      "GET /api/admin/settings": () => [200, { bookingPolicy: policy }],
+      "PUT /api/admin/settings/bookingPolicy": (body) => [200, { key: "bookingPolicy", value: body }],
+    }, OWNER);
+    renderAt("/admin/resources");
+    const group = await screen.findByRole("group", { name: "أيام الحجز الكامل فقط" });
+    for (const d of ["السبت", "الخميس", "الجمعة"]) fireEvent.click(within(group).getByRole("button", { name: d }));
+    fireEvent.click(screen.getByRole("button", { name: "حفظ الأيام" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ...policy, fullOnlyWeekdays: [4, 5, 6] }));
+  });
+});

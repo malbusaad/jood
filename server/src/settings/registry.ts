@@ -249,6 +249,8 @@ export const settingDefinitions = {
       depositPercent: z.number().int().min(10).max(90).default(50),
       /** آخر موعد لسداد المتبقي والتأمين: عدد الساعات قبل وقت الدخول. بعده يصل المالكَ تنبيه */
       balanceDueHours: z.number().int().min(1).max(24 * 14).default(24),
+      /** أيام الأسبوع (0 = الأحد) التي لا تُحجز فيها إلا الاستراحة كاملة — لا تجزئة */
+      fullOnlyWeekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
     }),
     initial: {
       unpaidExpiryHours: 15,
@@ -258,6 +260,7 @@ export const settingDefinitions = {
       allowDepositPlan: true,
       depositPercent: 50,
       balanceDueHours: 24,
+      fullOnlyWeekdays: [],
     },
   },
   guestPortal: {

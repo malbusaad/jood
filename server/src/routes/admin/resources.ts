@@ -11,14 +11,17 @@ const partFields = {
   description: z.string().trim().max(2000).nullable(),
   active: z.boolean(),
   sortOrder: z.number().int().min(0).max(10000),
-  /** المرافق التي يشملها الجزء (المرافق التي لا تنفصل تُجمع في جزء واحد) */
-  amenityIds: z.array(z.uuid()).min(1, "اختر مرفقًا واحدًا على الأقل").max(50),
+  /** المرافق التي يشملها الجزء (المرافق التي لا تنفصل تُجمع في جزء واحد) — أو المستثناة في «الكل ما عدا» */
+  amenityIds: z.array(z.uuid()).min(1, "اختر مرفقًا واحدًا على الأقل").max(200),
+  /** «الاستراحة كاملة ما عدا…»: amenityIds هي المرافق المستثناة */
+  allExcept: z.boolean(),
 };
 const partInput = z.object({
   ...partFields,
   description: partFields.description.default(null),
   active: partFields.active.default(true),
   sortOrder: partFields.sortOrder.default(0),
+  allExcept: partFields.allExcept.default(false),
 });
 const partPatch = z.object(partFields).partial();
 
@@ -46,25 +49,25 @@ export function resourcesRouter(db: PrismaClient) {
 
   // Only parts are created by the owner; the single FULL resource is seeded and cannot be removed.
   router.post("/", async (req, res) => {
-    const { amenityIds, ...data } = parse(partInput, req.body);
-    await assertAmenitiesExist(db, amenityIds);
+    const { amenityIds: chosen, ...data } = parse(partInput, req.body);
+    const amenityIds = await includedAmenities(db, chosen, data.allExcept);
     const resource = await db.bookingResource.create({
       data: { ...data, kind: "PART", amenities: { create: amenityIds.map((amenityId) => ({ amenityId })) } },
       include,
     });
-    await audit(db, req, { action: "resource.create", entityType: "resource", entityId: resource.id, details: { ...data, amenityIds } });
+    await audit(db, req, { action: "resource.create", entityType: "resource", entityId: resource.id, details: { ...data, amenityIds: chosen } });
     res.status(201).json(resource);
   });
 
   router.patch("/:id", async (req, res) => {
     const { id } = parse(uuidParam, req.params);
-    const { amenityIds, ...data } = parse(partPatch, req.body);
+    const { amenityIds: chosen, ...data } = parse(partPatch, req.body);
     const existing = await db.bookingResource.findUnique({ where: { id } });
     if (!existing) throw new HttpError(404, "الجزء غير موجود");
-    if (existing.kind === "FULL" && amenityIds) {
+    if (existing.kind === "FULL" && (chosen || data.allExcept !== undefined)) {
       throw new HttpError(400, "الاستراحة كاملة تشمل كل المرافق دائمًا");
     }
-    if (amenityIds) await assertAmenitiesExist(db, amenityIds);
+    const amenityIds = chosen ? await includedAmenities(db, chosen, data.allExcept ?? existing.allExcept) : undefined;
 
     const resource = await db.$transaction(async (tx) => {
       if (amenityIds) {
@@ -73,7 +76,7 @@ export function resourcesRouter(db: PrismaClient) {
       }
       return tx.bookingResource.update({ where: { id }, data, include });
     });
-    await audit(db, req, { action: "resource.update", entityType: "resource", entityId: id, details: { ...data, amenityIds } });
+    await audit(db, req, { action: "resource.update", entityType: "resource", entityId: id, details: { ...data, amenityIds: chosen } });
     res.json(resource);
   });
 
@@ -119,4 +122,14 @@ async function assertAmenitiesExist(db: PrismaClient, ids: string[]) {
   const unique = [...new Set(ids)];
   const found = await db.amenity.count({ where: { id: { in: unique } } });
   if (found !== unique.length) throw new HttpError(400, "بعض المرافق المختارة غير موجودة");
+}
+
+/** The amenities a part includes: the chosen ones, or — for «الكل ما عدا» — every amenity but the chosen ones. */
+async function includedAmenities(db: PrismaClient, chosen: string[], allExcept: boolean) {
+  await assertAmenitiesExist(db, chosen);
+  if (!allExcept) return [...new Set(chosen)];
+  const all = await db.amenity.findMany({ select: { id: true } });
+  const included = all.map((a) => a.id).filter((id) => !chosen.includes(id));
+  if (included.length === 0) throw new HttpError(400, "لم يبقَ أي مرفق بعد الاستثناء");
+  return included;
 }
