@@ -1224,3 +1224,16 @@ describe("partial booking units", () => {
   });
 });
 
+
+describe("manual booking on a past day", () => {
+  it("is allowed and says so", async () => {
+    mockAdminApi({
+      "GET /api/admin/resources": () => [200, { resources: [{ id: "full", name: "الاستراحة كاملة", kind: "FULL", active: true }] }],
+      "POST /api/admin/bookings/quote": () => [200, { available: true, total: 950, deposit: 500 }],
+      "GET /api/admin/guests/suggest": () => [200, []],
+    }, OWNER);
+    renderAt("/admin/bookings/new");
+    fireEvent.change(await screen.findByLabelText("تاريخ الدخول"), { target: { value: "2020-01-05" } });
+    expect(await screen.findByText(/تاريخ سابق: يُسجَّل الحجز كما هو/)).toBeInTheDocument();
+  });
+});

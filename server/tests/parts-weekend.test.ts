@@ -85,3 +85,15 @@ describe("partial booking units", () => {
     expect((await book([tent.id], addDays(SUN, 7))).status).toBe(201);
   });
 });
+
+describe("owner bookings on past days", () => {
+  it("the owner can record a booking on days already passed; guests on the site cannot", async () => {
+    const { agent } = await signedIn(app);
+    const full = await fullResource();
+    const past = addDays(todayInRiyadh(), -3);
+    const r = await agent.post("/api/admin/bookings").send({ resourceIds: [full.id], startDate: past, nights: 1, name: "ضيف وصل قبل التسجيل", phone: "0574000001", channel: "MANUAL", initialPayment: { amount: 500, method: "CASH" } });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.status).toBe("CONFIRMED"); // the deposit confirms it, no door code for a stay that is over
+    expect((await request(app).post("/api/public/bookings").send({ resourceIds: [full.id], startDate: past, nights: 1, name: "ضيف موقع تجريبي", nationalId: "1023456789", phone: "0574000002", acceptTerms: true })).status).toBe(400);
+  });
+});

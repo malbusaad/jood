@@ -221,6 +221,11 @@ export default function NewBookingPage() {
             <input value={f.adminNotes} onChange={(e) => setF({ ...f, adminNotes: e.target.value })} className={inputClass} />
           </Field>
           {quote && !quote.available && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 md:col-span-3">{quote.reason}</p>}
+          {firstDay && firstDay < new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) && (
+            <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 md:col-span-3" role="status">
+              تاريخ سابق: يُسجَّل الحجز كما هو (مثل ضيف وصل قبل إكمال الحجز والعقد). لا يُنشأ له رقم باب إذا انتهت إقامته.
+            </p>
+          )}
         </div>
       </Section>
 
