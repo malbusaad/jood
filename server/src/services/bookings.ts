@@ -7,7 +7,7 @@ const WEEKDAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "ال
 import { audit } from "../lib/audit.js";
 import { formatDateAr } from "../lib/format.js";
 import { getSetting } from "../settings/registry.js";
-import { quote, type Quote } from "./pricing.js";
+import { quote, ruleApplies, type Quote } from "./pricing.js";
 import { blockedResources, lockKeysByResource, resourcesCompatible } from "./conflicts.js";
 import { notifyOwner, type WhatsAppSender } from "./notifications.js";
 import type { SecretBox } from "../lib/secretBox.js";
@@ -105,10 +105,17 @@ export async function evaluateSelection(
     if (off) throw new HttpError(400, `${r.name} غير متاح حاليًا (${off.amenity.name})`);
   }
   if (!(await resourcesCompatible(db, ids))) throw new HttpError(400, "الأجزاء المختارة لا يمكن حجزها معًا");
-  // Days set by the owner for the full rest house only (e.g. Thursday to Saturday): no part on those days.
-  if (resources.some((r) => r.kind === "PART") && policy.fullOnlyWeekdays.length > 0) {
-    const day = dates.find((d) => policy.fullOnlyWeekdays.includes(dayOfWeek(d)));
-    if (day) throw new HttpError(400, `يوم ${WEEKDAY_NAMES[dayOfWeek(day)]} للحجز الكامل فقط — اختر «الاستراحة كاملة» أو يومًا آخر`);
+  // «الحجز الجزئي»: a unit is bookable only on its days, and never inside a season or special price.
+  for (const r of resources.filter((x) => x.kind === "PART")) {
+    const off = r.availableWeekdays.length > 0 ? dates.find((d) => !r.availableWeekdays.includes(dayOfWeek(d))) : undefined;
+    if (off) {
+      throw new HttpError(400, `${r.name} يُحجز أيام ${[...r.availableWeekdays].sort().map((i) => WEEKDAY_NAMES[i]).join("، ")} فقط — يوم ${WEEKDAY_NAMES[dayOfWeek(off)]} للحجز الكامل`);
+    }
+  }
+  if (resources.some((r) => r.kind === "PART")) {
+    const seasons = await db.pricingRule.findMany({ where: { active: true, kind: { in: ["SEASON", "SPECIAL"] }, resource: { kind: "FULL" } } });
+    const inSeason = dates.find((d) => seasons.some((rule) => ruleApplies(rule, d)));
+    if (inSeason) throw new HttpError(400, `يوم ${formatDateAr(inSeason)} ضمن موسم — للحجز الكامل فقط`);
   }
 
   const q = await quote(db, ids, dates);

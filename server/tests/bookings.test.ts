@@ -70,21 +70,20 @@ describe("booking requests from the website", () => {
     expect(res.body.total).toBe(1200);
   });
 
-  it("books a part, and independent parts on the same day", async () => {
+  it("books a part; only one partial booking a day, so a second part that day is refused", async () => {
     const majlis = await makePart("majlis", ["majlis"]);
     const tent = await makePart("tent", ["tent"], 300);
     expect((await book([majlis.id], SUN)).status).toBe(201);
-    const second = await book([tent.id], SUN, 1, guest(2));
-    expect(second.status).toBe(201);
-    expect(second.body.total).toBe(300);
+    expect((await book([tent.id], SUN, 1, guest(2))).status).toBe(409);
+    const nextWeek = await book([tent.id], addDays(SUN, 7), 1, guest(3));
+    expect(nextWeek.status).toBe(201);
+    expect(nextWeek.body.total).toBe(300);
   });
 
-  it("books several independent parts together", async () => {
+  it("never books two parts together in one booking", async () => {
     const majlis = await makePart("majlis", ["majlis"]);
     const tent = await makePart("tent", ["tent"], 300);
-    const res = await book([majlis.id, tent.id], SUN);
-    expect(res.status).toBe(201);
-    expect(res.body.total).toBe(700);
+    expect((await book([majlis.id, tent.id], SUN)).status).toBe(400);
   });
 
   it("prevents double booking of the full rest house", async () => {

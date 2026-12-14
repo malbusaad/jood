@@ -15,6 +15,10 @@ const partFields = {
   amenityIds: z.array(z.uuid()).min(1, "اختر مرفقًا واحدًا على الأقل").max(200),
   /** «الاستراحة كاملة ما عدا…»: amenityIds هي المرافق المستثناة */
   allExcept: z.boolean(),
+  /** أيام الأسبوع المتاح فيها الحجز الجزئي (0 = الأحد) */
+  availableWeekdays: z.array(z.number().int().min(0).max(6)).max(7),
+  /** سعر اليوم الثابت للوحدة */
+  price: z.number().min(0).max(100_000).multipleOf(0.01),
 };
 const partInput = z.object({
   ...partFields,
@@ -22,6 +26,8 @@ const partInput = z.object({
   active: partFields.active.default(true),
   sortOrder: partFields.sortOrder.default(0),
   allExcept: partFields.allExcept.default(false),
+  availableWeekdays: partFields.availableWeekdays.default([0, 1, 2, 3]),
+  price: partFields.price.optional(),
 });
 const partPatch = z.object(partFields).partial();
 
@@ -49,10 +55,17 @@ export function resourcesRouter(db: PrismaClient) {
 
   // Only parts are created by the owner; the single FULL resource is seeded and cannot be removed.
   router.post("/", async (req, res) => {
-    const { amenityIds: chosen, ...data } = parse(partInput, req.body);
+    const { amenityIds: chosen, price, ...data } = parse(partInput, req.body);
     const amenityIds = await includedAmenities(db, chosen, data.allExcept);
     const resource = await db.bookingResource.create({
-      data: { ...data, kind: "PART", amenities: { create: amenityIds.map((amenityId) => ({ amenityId })) } },
+      data: {
+        ...data,
+        availableWeekdays: [...new Set(data.availableWeekdays)].sort(),
+        kind: "PART",
+        amenities: { create: amenityIds.map((amenityId) => ({ amenityId })) },
+        // The unit's fixed daily price (its availability is set by its days, not by the price).
+        ...(price !== undefined ? { pricingRules: { create: { kind: "WEEKDAY", daysOfWeek: [], price } } } : {}),
+      },
       include,
     });
     await audit(db, req, { action: "resource.create", entityType: "resource", entityId: resource.id, details: { ...data, amenityIds: chosen } });
@@ -61,7 +74,8 @@ export function resourcesRouter(db: PrismaClient) {
 
   router.patch("/:id", async (req, res) => {
     const { id } = parse(uuidParam, req.params);
-    const { amenityIds: chosen, ...data } = parse(partPatch, req.body);
+    const { amenityIds: chosen, price, ...data } = parse(partPatch, req.body);
+    if (data.availableWeekdays) data.availableWeekdays = [...new Set(data.availableWeekdays)].sort();
     const existing = await db.bookingResource.findUnique({ where: { id } });
     if (!existing) throw new HttpError(404, "الجزء غير موجود");
     if (existing.kind === "FULL" && (chosen || data.allExcept !== undefined)) {
@@ -70,6 +84,11 @@ export function resourcesRouter(db: PrismaClient) {
     const amenityIds = chosen ? await includedAmenities(db, chosen, data.allExcept ?? existing.allExcept) : undefined;
 
     const resource = await db.$transaction(async (tx) => {
+      if (price !== undefined) {
+        if (existing.kind === "FULL") throw new HttpError(400, "أسعار الاستراحة كاملة من صفحة الأسعار");
+        await tx.pricingRule.deleteMany({ where: { resourceId: id, kind: "WEEKDAY" } });
+        await tx.pricingRule.create({ data: { resourceId: id, kind: "WEEKDAY", daysOfWeek: [], price } });
+      }
       if (amenityIds) {
         await tx.resourceAmenity.deleteMany({ where: { resourceId: id } });
         await tx.resourceAmenity.createMany({ data: amenityIds.map((amenityId) => ({ resourceId: id, amenityId })) });

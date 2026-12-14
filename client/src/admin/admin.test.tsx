@@ -94,7 +94,7 @@ describe("admin access", () => {
     renderAt("/admin");
     const nav = await screen.findByRole("navigation", { name: "قائمة الإدارة" });
     expect(within(nav).getByRole("link", { name: "الحجوزات" })).toBeInTheDocument();
-    for (const label of ["الأسعار", "الحسابات", "سجل العمليات", "الأجزاء والتعارض"]) {
+    for (const label of ["الأسعار", "الحسابات", "سجل العمليات", "الحجز الجزئي"]) {
       expect(within(nav).queryByRole("link", { name: label })).toBeNull();
     }
   });
@@ -1183,40 +1183,44 @@ describe("booking marked «مكتمل» before its stay ended", () => {
   });
 });
 
-describe("parts and full-only days", () => {
-  const amenities = [{ id: "a1", name: "المجلس الداخلي" }, { id: "a2", name: "دورات مياه المجلس" }, { id: "a3", name: "الخيمة" }, { id: "a4", name: "الحديقة" }];
-  const resources = { resources: [{ id: "full", slug: "full", name: "الاستراحة كاملة", kind: "FULL", active: true, sortOrder: 0, description: null, amenities: amenities.map((a) => ({ amenity: { ...a, available: true } })), pricingRules: [{ id: "p", active: true }] }], conflicts: [] };
-  const policy = { unpaidExpiryHours: 15, securityDeposit: 500, maxAdvanceDays: 365, maxNights: 7, depositPercent: 50, fullOnlyWeekdays: [] };
+describe("partial booking units", () => {
+  const amenities = [{ id: "a1", name: "الخيمة" }, { id: "a2", name: "دورة المياه الخارجية" }, { id: "a3", name: "المغسلتان" }, { id: "a4", name: "المجلس الداخلي" }];
+  const full = { id: "full", slug: "full", name: "الاستراحة كاملة", kind: "FULL", active: true, sortOrder: 0, description: null, amenities: [], pricingRules: [] };
+  const tent = { id: "u1", slug: "part-x", name: "الخيمة وملحقاتها", kind: "PART", active: true, sortOrder: 10, description: null, availableWeekdays: [0, 1, 2, 3], amenities: amenities.slice(0, 3).map((a) => ({ amenity: { ...a, available: true } })), pricingRules: [{ id: "p1", active: true, kind: "WEEKDAY", price: "400.00" }] };
 
-  it("creates «الاستراحة كاملة ما عدا…» by choosing only what is excluded", async () => {
+  it("adds an amenity with its annexes, a fixed price and Sunday–Wednesday by default", async () => {
     const calls = mockAdminApi({
-      "GET /api/admin/resources": () => [200, resources],
+      "GET /api/admin/resources": () => [200, { resources: [full], conflicts: [] }],
       "GET /api/admin/amenities": () => [200, amenities],
-      "GET /api/admin/settings": () => [200, { bookingPolicy: policy }],
       "POST /api/admin/resources": () => [201, {}],
     }, OWNER);
     renderAt("/admin/resources");
-    fireEvent.click(await screen.findByRole("button", { name: /جزء جديد/ }));
-    fireEvent.change(screen.getByLabelText(/^الاسم/), { target: { value: "الاستراحة بدون المجلس الداخلي" } });
-    fireEvent.click(screen.getByRole("radio", { name: /الاستراحة كاملة ما عدا/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "المجلس الداخلي" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "دورات مياه المجلس" }));
-    expect(screen.getByText(/يشمل 2 مرفقًا/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "الحجز الجزئي", level: 1 })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /مرفق للحجز الجزئي/ }));
+    fireEvent.change(screen.getByLabelText(/الاسم الظاهر للضيف/), { target: { value: "الخيمة وملحقاتها" } });
+    fireEvent.change(screen.getByLabelText(/سعر اليوم/), { target: { value: "400" } });
+    for (const n of ["الخيمة", "دورة المياه الخارجية", "المغسلتان"]) fireEvent.click(screen.getByRole("checkbox", { name: n }));
+    const days = screen.getByRole("group", { name: "أيام الإتاحة" });
+    expect(within(days).getByRole("button", { name: "الخميس" })).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(screen.getByRole("button", { name: "حفظ" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "الاستراحة بدون المجلس الداخلي", allExcept: true, amenityIds: ["a1", "a2"], slug: expect.stringMatching(/^part-[a-z0-9]+$/) }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ name: "الخيمة وملحقاتها", price: 400, amenityIds: ["a1", "a2", "a3"], availableWeekdays: [0, 1, 2, 3], allExcept: false }));
   });
 
-  it("saves Thursday to Saturday as full-booking-only days, keeping the rest of the policy", async () => {
+  it("lists each unit with its price and days, and edits them", async () => {
     const calls = mockAdminApi({
-      "GET /api/admin/resources": () => [200, resources],
+      "GET /api/admin/resources": () => [200, { resources: [full, tent], conflicts: [] }],
       "GET /api/admin/amenities": () => [200, amenities],
-      "GET /api/admin/settings": () => [200, { bookingPolicy: policy }],
-      "PUT /api/admin/settings/bookingPolicy": (body) => [200, { key: "bookingPolicy", value: body }],
+      "PATCH /api/admin/resources/u1": () => [200, {}],
     }, OWNER);
     renderAt("/admin/resources");
-    const group = await screen.findByRole("group", { name: "أيام الحجز الكامل فقط" });
-    for (const d of ["السبت", "الخميس", "الجمعة"]) fireEvent.click(within(group).getByRole("button", { name: d }));
-    fireEvent.click(screen.getByRole("button", { name: "حفظ الأيام" }));
-    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ ...policy, fullOnlyWeekdays: [4, 5, 6] }));
+    const list = await screen.findByRole("list", { name: "مرافق الحجز الجزئي" });
+    expect(list).toHaveTextContent("400 ريال / اليوم");
+    expect(list).toHaveTextContent("الأيام: الأحد، الإثنين، الثلاثاء، الأربعاء");
+    expect(screen.queryByText(/التعارض/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "تعديل الخيمة وملحقاتها" }));
+    fireEvent.change(screen.getByLabelText(/سعر اليوم/), { target: { value: "450" } });
+    fireEvent.click(screen.getByRole("button", { name: "حفظ" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ price: 450, availableWeekdays: [0, 1, 2, 3] }));
   });
 });
+

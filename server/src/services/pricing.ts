@@ -5,7 +5,7 @@ type Db = PrismaClient | Prisma.TransactionClient;
 
 const KIND_RANK = { SPECIAL: 3, SEASON: 2, WEEKDAY: 1 } as const;
 
-function ruleApplies(rule: PricingRule, date: string): boolean {
+export function ruleApplies(rule: PricingRule, date: string): boolean {
   if (!rule.active) return false;
   if (rule.daysOfWeek.length > 0 && !rule.daysOfWeek.includes(dayOfWeek(date))) return false;
   if (rule.kind !== "WEEKDAY") {
