@@ -111,6 +111,8 @@ model BookingResource {
   kind        ResourceKind
   /// يظهر للحجز في الموقع
   active      Boolean      @default(true)
+  /// جزء «الاستراحة كاملة ما عدا…»: يشمل كل المرافق إلا المستثناة، والمرافق المضافة لاحقًا تنضم إليه تلقائيًا
+  allExcept   Boolean      @default(false) @map("all_except")
   sortOrder   Int          @default(0) @map("sort_order")
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")

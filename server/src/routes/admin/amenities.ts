@@ -55,8 +55,9 @@ export function amenitiesRouter(db: PrismaClient) {
     const amenity = await db.$transaction(async (tx) => {
       const created = await tx.amenity.create({ data });
       // The full rest house always covers every amenity, so it keeps conflicting with every part.
-      const full = await tx.bookingResource.findFirst({ where: { kind: "FULL" } });
-      if (full) await tx.resourceAmenity.create({ data: { resourceId: full.id, amenityId: created.id } });
+      // A new amenity belongs to the full rest house and to every «الكل ما عدا…» part.
+      const wide = await tx.bookingResource.findMany({ where: { OR: [{ kind: "FULL" }, { allExcept: true }] }, select: { id: true } });
+      if (wide.length) await tx.resourceAmenity.createMany({ data: wide.map((r) => ({ resourceId: r.id, amenityId: created.id })) });
       return created;
     });
     await audit(db, req, { action: "amenity.create", entityType: "amenity", entityId: amenity.id, details: data });

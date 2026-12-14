@@ -1,7 +1,9 @@
 import { Prisma, type BookingChannel, type BookingStatus, type DepositTiming, type PaymentMethod, type PaymentPlan, type PaymentPurpose, type PrismaClient } from "@prisma/client";
 import type { Request } from "express";
 import { HttpError } from "../lib/http.js";
-import { addDays, eachDate, fromIsoDate, todayInRiyadh, toIsoDate } from "../lib/dates.js";
+import { addDays, dayOfWeek, eachDate, fromIsoDate, todayInRiyadh, toIsoDate } from "../lib/dates.js";
+
+const WEEKDAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
 import { audit } from "../lib/audit.js";
 import { formatDateAr } from "../lib/format.js";
 import { getSetting } from "../settings/registry.js";
@@ -103,6 +105,11 @@ export async function evaluateSelection(
     if (off) throw new HttpError(400, `${r.name} غير متاح حاليًا (${off.amenity.name})`);
   }
   if (!(await resourcesCompatible(db, ids))) throw new HttpError(400, "الأجزاء المختارة لا يمكن حجزها معًا");
+  // Days set by the owner for the full rest house only (e.g. Thursday to Saturday): no part on those days.
+  if (resources.some((r) => r.kind === "PART") && policy.fullOnlyWeekdays.length > 0) {
+    const day = dates.find((d) => policy.fullOnlyWeekdays.includes(dayOfWeek(d)));
+    if (day) throw new HttpError(400, `يوم ${WEEKDAY_NAMES[dayOfWeek(day)]} للحجز الكامل فقط — اختر «الاستراحة كاملة» أو يومًا آخر`);
+  }
 
   const q = await quote(db, ids, dates);
   if (q.missing.length > 0) {
