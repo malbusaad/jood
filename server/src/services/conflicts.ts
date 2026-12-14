@@ -6,7 +6,8 @@ type Db = PrismaClient | Prisma.TransactionClient;
 /**
  * Lock keys a resource occupies on each booked day:
  * - one per amenity it includes (`amenity:<id>`): resources sharing an amenity conflict;
- * - one per explicit conflict it takes part in (`conflict:<id>`).
+ * - one per explicit conflict it takes part in (`conflict:<id>`);
+ * - for a partial unit, the shared `partial` key, so only one partial booking can exist on a day.
  * The full rest house includes every amenity, so it conflicts with every part.
  */
 export async function lockKeysByResource(db: Db, resourceIds: string[]): Promise<Map<string, string[]>> {
@@ -14,6 +15,7 @@ export async function lockKeysByResource(db: Db, resourceIds: string[]): Promise
     where: { id: { in: resourceIds } },
     select: {
       id: true,
+      kind: true,
       amenities: { select: { amenityId: true } },
       conflictsA: { select: { id: true } },
       conflictsB: { select: { id: true } },
@@ -25,6 +27,8 @@ export async function lockKeysByResource(db: Db, resourceIds: string[]): Promise
       [
         ...r.amenities.map((a) => `amenity:${a.amenityId}`),
         ...[...r.conflictsA, ...r.conflictsB].map((c) => `conflict:${c.id}`),
+        // Only one partial booking a day: every partial unit holds this shared key.
+        ...(r.kind === "PART" ? ["partial"] : []),
       ],
     ]),
   );

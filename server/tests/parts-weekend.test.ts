@@ -1,16 +1,17 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { amenityBySlug, db, fullResource, makeApp, resetDb, signedIn } from "./helpers.js";
-import { addDays, dayOfWeek, todayInRiyadh } from "../src/lib/dates.js";
+import { addDays, dayOfWeek, fromIsoDate, todayInRiyadh } from "../src/lib/dates.js";
 
 const app = makeApp({ bookingLimit: 100_000 });
-function next(dow: number): string {
-  let d = addDays(todayInRiyadh(), 7);
+function next(dow: number, after = 7): string {
+  let d = addDays(todayInRiyadh(), after);
   while (dayOfWeek(d) !== dow) d = addDays(d, 1);
   return d;
 }
 const SUN = next(0);
-const THU = next(4);
+const MON = addDays(SUN, 1);
+const THU = addDays(SUN, 4);
 
 beforeEach(async () => {
   await resetDb();
@@ -18,79 +19,69 @@ beforeEach(async () => {
 afterAll(() => db.$disconnect());
 
 type Agent = Awaited<ReturnType<typeof signedIn>>["agent"];
-async function parts(agent: Agent) {
-  const majlis = await amenityBySlug("majlis");
+/** Two partial units, Sunday–Wednesday, fixed price. */
+async function units(agent: Agent) {
+  const tent = await amenityBySlug("tent");
   const restrooms = await amenityBySlug("restrooms");
-  // «المجلس الداخلي وملحقاته» and «الاستراحة كاملة ما عدا المجلس الداخلي»
-  const inner = (await agent.post("/api/admin/resources").send({ slug: "inner-majlis", name: "المجلس الداخلي", amenityIds: [majlis.id, restrooms.id] })).body;
-  const rest = await agent.post("/api/admin/resources").send({ slug: "without-majlis", name: "الاستراحة بدون المجلس الداخلي", amenityIds: [majlis.id, restrooms.id], allExcept: true });
-  expect(rest.status, JSON.stringify(rest.body)).toBe(201);
-  for (const r of [inner, rest.body]) await db.pricingRule.create({ data: { resourceId: r.id, kind: "WEEKDAY", price: 500 } });
-  return { inner, rest: rest.body, majlis, restrooms };
+  const majlis = await amenityBySlug("majlis");
+  const a = await agent.post("/api/admin/resources").send({ slug: "tent-unit", name: "الخيمة", amenityIds: [tent.id, restrooms.id], price: 400, availableWeekdays: [0, 1, 2, 3] });
+  expect(a.status, JSON.stringify(a.body)).toBe(201);
+  const b = await agent.post("/api/admin/resources").send({ slug: "majlis-unit", name: "المجلس", amenityIds: [majlis.id], price: 300, availableWeekdays: [0, 1, 2, 3] });
+  return { tent: a.body, majlis: b.body };
 }
-const book = (resourceIds: string[], startDate: string, phone: string) =>
-  request(app).post("/api/public/bookings").send({ resourceIds, startDate, nights: 1, name: "ضيف تجربة الأجزاء", nationalId: "1023456789", phone, acceptTerms: true });
+let n = 0;
+const book = (resourceIds: string[], startDate: string, nights = 1) =>
+  request(app).post("/api/public/bookings").send({ resourceIds, startDate, nights, name: "ضيف تجربة الحجز الجزئي", nationalId: "1023456789", phone: `05710${String(++n).padStart(5, "0")}`, acceptTerms: true });
 
-describe("«الاستراحة كاملة ما عدا…» part", () => {
-  it("includes every amenity but the excluded ones, and amenities added later join it", async () => {
+describe("partial booking units", () => {
+  it("are created with a fixed daily price and their days", async () => {
     const { agent } = await signedIn(app);
-    const { rest, majlis, restrooms } = await parts(agent);
-    const total = await db.amenity.count();
-    const links = await db.resourceAmenity.findMany({ where: { resourceId: rest.id } });
-    expect(links).toHaveLength(total - 2);
-    expect(links.map((l) => l.amenityId)).not.toContain(majlis.id);
-    expect(links.map((l) => l.amenityId)).not.toContain(restrooms.id);
-    expect(rest.allExcept).toBe(true);
-    // A new amenity joins the full rest house and the «ما عدا» part.
-    const a = await agent.post("/api/admin/amenities").send({ slug: "new-court", name: "ملعب جديد", icon: "football" });
-    expect(a.status, JSON.stringify(a.body)).toBe(201);
-    expect(await db.resourceAmenity.count({ where: { amenityId: a.body.id, resourceId: { in: [rest.id, (await fullResource()).id] } } })).toBe(2);
-    // Excluding everything is refused.
-    const all = (await db.amenity.findMany()).map((x) => x.id);
-    expect((await agent.post("/api/admin/resources").send({ slug: "nothing", name: "لا شيء", amenityIds: all, allExcept: true })).status).toBe(400);
+    const { tent } = await units(agent);
+    expect(tent.availableWeekdays).toEqual([0, 1, 2, 3]);
+    const q = (await request(app).post("/api/public/quote").send({ resourceIds: [tent.id], startDate: SUN, nights: 2 })).body;
+    expect(q).toMatchObject({ available: true, total: 800 });
+    // Changing the price replaces it.
+    await agent.patch(`/api/admin/resources/${tent.id}`).send({ price: 450 }).expect(200);
+    expect((await request(app).post("/api/public/quote").send({ resourceIds: [tent.id], startDate: SUN, nights: 1 })).body.total).toBe(450);
   });
 
-  it("can be booked with the inner majlis by different guests, never with the full rest house", async () => {
+  it("only one partial booking a day: a second unit and the full rest house are refused, and the reverse", async () => {
     const { agent } = await signedIn(app);
-    const { inner, rest } = await parts(agent);
-    expect((await book([rest.id], SUN, "0571000001")).status).toBe(201);
-    expect((await book([inner.id], SUN, "0571000002")).status).toBe(201);
-    expect((await book([(await fullResource()).id], SUN, "0571000003")).status).toBe(409);
+    const { tent, majlis } = await units(agent);
+    expect((await book([tent.id], SUN)).status).toBe(201);
+    expect((await book([majlis.id], SUN)).status).toBe(409);
+    expect((await book([(await fullResource()).id], SUN)).status).toBe(409);
+    // The full rest house booked first blocks every unit.
+    expect((await book([(await fullResource()).id], MON)).status).toBe(201);
+    expect((await book([majlis.id], MON)).status).toBe(409);
+    // Two units together are never one booking.
+    expect((await book([tent.id, majlis.id], addDays(SUN, 7))).status).toBe(400);
   });
-});
 
-describe("days for the full rest house only (no parts)", () => {
-  async function fullOnly(days: number[]) {
-    await db.siteSetting.upsert({
-      where: { key: "bookingPolicy" },
-      create: { key: "bookingPolicy", value: { unpaidExpiryHours: 15, securityDeposit: 500, maxAdvanceDays: 365, maxNights: 7, fullOnlyWeekdays: days } },
-      update: { value: { unpaidExpiryHours: 15, securityDeposit: 500, maxAdvanceDays: 365, maxNights: 7, fullOnlyWeekdays: days } },
-    });
-  }
-
-  it("refuses parts on Thursday–Saturday (website and manual), allows them on other days, and the full rest house always", async () => {
+  it("is closed outside the unit's days (Thursday–Saturday), on the site and by hand", async () => {
     const { agent } = await signedIn(app);
-    const { rest } = await parts(agent);
-    await fullOnly([4, 5, 6]);
-    const r = await book([rest.id], THU, "0572000001");
+    const { tent } = await units(agent);
+    const r = await book([tent.id], THU);
     expect(r.status).toBe(400);
-    expect(r.body.error).toContain("الخميس للحجز الكامل فقط");
-    const manual = await agent.post("/api/admin/bookings").send({ resourceIds: [rest.id], startDate: THU, nights: 1, name: "ضيف يدوي", phone: "0572000002", channel: "MANUAL" });
+    expect(r.body.error).toContain("يوم الخميس للحجز الكامل");
+    const manual = await agent.post("/api/admin/bookings").send({ resourceIds: [tent.id], startDate: THU, nights: 1, name: "ضيف يدوي", phone: "0572000002", channel: "MANUAL" });
     expect(manual.status).toBe(400);
-    // A stay starting Wednesday that runs into Thursday is refused too.
-    const q = await request(app).post("/api/public/quote").send({ resourceIds: [rest.id], startDate: addDays(THU, -1), nights: 2 });
-    expect(q.body.available === false || q.status === 400).toBe(true);
-    expect(JSON.stringify(q.body)).toContain("الخميس للحجز الكامل فقط");
-    expect((await book([rest.id], SUN, "0572000003")).status).toBe(201);
-    expect((await book([(await fullResource()).id], THU, "0572000004")).status).toBe(201);
-    // The booking page explains why the part is not available that day.
-    const options = (await request(app).get(`/api/public/options?startDate=${addDays(THU, 7)}&nights=1`)).body.options;
-    expect(options.find((o: { id: string }) => o.id === rest.id)).toMatchObject({ available: false, reason: expect.stringContaining("للحجز الكامل فقط") });
+    // A stay from Wednesday into Thursday too.
+    expect((await book([tent.id], addDays(THU, -1), 2)).status).toBe(400);
+    expect((await book([(await fullResource()).id], THU)).status).toBe(201);
   });
 
-  it("is off by default", async () => {
+  it("is closed during a season or special price of the full rest house", async () => {
     const { agent } = await signedIn(app);
-    const { rest } = await parts(agent);
-    expect((await book([rest.id], THU, "0573000001")).status).toBe(201);
+    const { tent } = await units(agent);
+    const full = await fullResource();
+    await db.pricingRule.create({ data: { resourceId: full.id, kind: "SEASON", label: "إجازة", startDate: fromIsoDate(SUN), endDate: fromIsoDate(addDays(SUN, 2)), price: 1500 } });
+    const r = await book([tent.id], MON);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toContain("ضمن موسم");
+    const options = (await request(app).get(`/api/public/options?startDate=${MON}&nights=1`)).body.options;
+    expect(options.find((o: { id: string }) => o.id === tent.id)).toMatchObject({ available: false, reason: expect.stringContaining("للحجز الكامل فقط") });
+    // After the season, the unit is bookable again on its days.
+    expect((await book([tent.id], addDays(SUN, 7))).status).toBe(201);
   });
 });

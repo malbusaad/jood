@@ -46,10 +46,10 @@ describe("conflict rules", () => {
     expect(await resourcesCompatible(db, [full.id, tent.id])).toBe(false);
   });
 
-  it("independent parts can be booked together", async () => {
+  it("two parts never go together, even without a shared amenity (one partial booking a day)", async () => {
     const majlis = await makePart("majlis", ["majlis"]);
     const tent = await makePart("tent", ["tent"]);
-    expect(await resourcesCompatible(db, [majlis.id, tent.id])).toBe(true);
+    expect(await resourcesCompatible(db, [majlis.id, tent.id])).toBe(false);
   });
 
   it("parts sharing an amenity conflict (inseparable amenities)", async () => {
@@ -80,7 +80,7 @@ describe("availability", () => {
     const blocked = await blockedResources(db, [full.id, majlis.id, tent.id], [DAY]);
     expect(blocked.get(full.id)?.has(DAY)).toBe(true);
     expect(blocked.get(majlis.id)?.has(DAY)).toBe(true);
-    expect(blocked.has(tent.id)).toBe(false); // independent part still available
+    expect(blocked.get(tent.id)?.has(DAY)).toBe(true); // only one partial booking a day
   });
 });
 
@@ -101,11 +101,11 @@ describe("database-level double-booking prevention", () => {
     await expect(holdBooking(db, [tent.id], ["2026-12-11"], "966500000004")).rejects.toMatchObject({ code: "P2002" });
   });
 
-  it("allows independent parts on the same day", async () => {
+  it("rejects a second partial booking on the same day, even of another part", async () => {
     const majlis = await makePart("majlis", ["majlis"]);
     const tent = await makePart("tent", ["tent"]);
     await holdBooking(db, [majlis.id], [DAY], "966500000001");
-    await expect(holdBooking(db, [tent.id], [DAY], "966500000002")).resolves.toBeDefined();
+    await expect(holdBooking(db, [tent.id], [DAY], "966500000002")).rejects.toMatchObject({ code: "P2002" });
   });
 
   it("lets exactly one of many simultaneous requests win", async () => {

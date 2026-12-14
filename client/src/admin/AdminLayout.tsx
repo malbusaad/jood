@@ -61,7 +61,7 @@ const groups: { title: string | null; items: NavItem[] }[] = [
     items: [
       { to: "/admin/amenities", label: "المرافق والخدمات", Icon: Sofa },
       { to: "/admin/media", label: "الصور والفيديو", Icon: Images, ownerOnly: true },
-      { to: "/admin/resources", label: "الأجزاء والتعارض", Icon: BedDouble, ownerOnly: true },
+      { to: "/admin/resources", label: "الحجز الجزئي", Icon: BedDouble, ownerOnly: true },
     ],
   },
   {

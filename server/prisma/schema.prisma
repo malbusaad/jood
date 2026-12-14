@@ -113,6 +113,8 @@ model BookingResource {
   active      Boolean      @default(true)
   /// جزء «الاستراحة كاملة ما عدا…»: يشمل كل المرافق إلا المستثناة، والمرافق المضافة لاحقًا تنضم إليه تلقائيًا
   allExcept   Boolean      @default(false) @map("all_except")
+  /// للحجز الجزئي: أيام الأسبوع المتاح فيها (0 = الأحد). فارغة = كل الأيام. لا يُتاح أبدًا داخل المواسم والأسعار الخاصة
+  availableWeekdays Int[]  @default([]) @map("available_weekdays")
   sortOrder   Int          @default(0) @map("sort_order")
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
