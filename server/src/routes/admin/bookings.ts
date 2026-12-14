@@ -254,6 +254,9 @@ export function bookingsRouter(
     const lockSettings = await getSetting(db, "doorLock");
     if (!opts.lock || !lockSettings.enabled) return;
     if (status === "CONFIRMED") {
+      // A booking recorded after its stay ended needs no door code (and no failure alert).
+      const b = await db.booking.findUnique({ where: { id }, select: { endDate: true } });
+      if (b && toIsoDate(b.endDate) < todayInRiyadh()) return;
       await issueDoorCode(db, opts.lock, opts.secretBox, id, req).catch((err) =>
         notifyOwner(db, { type: "SYSTEM", title: `تعذر إنشاء رقم الباب ${reference}`, body: err instanceof Error ? err.message : "خطأ", bookingId: id }, null),
       );

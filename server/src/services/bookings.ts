@@ -85,7 +85,11 @@ export async function evaluateSelection(
   const startDate = dates[0]!;
 
   const today = todayInRiyadh();
-  if (dates.some((d) => d < today && !opts.editing?.keepDates.includes(d))) throw new HttpError(400, "لا يمكن الحجز في تاريخ سابق");
+  // Guests book from today on. The owner may record a booking on past days (e.g. a guest who arrived
+  // before the booking and contract were done).
+  if (opts.channel === "WEBSITE" && dates.some((d) => d < today && !opts.editing?.keepDates.includes(d))) {
+    throw new HttpError(400, "لا يمكن الحجز في تاريخ سابق");
+  }
   if (opts.channel === "WEBSITE" && startDate > addDays(today, policy.maxAdvanceDays)) {
     throw new HttpError(400, `يمكن الحجز حتى ${policy.maxAdvanceDays} يومًا مقدمًا`);
   }
