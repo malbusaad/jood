@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Prisma, PrismaClient } from "@prisma/client";
 
 import { CONTRACT_TEMPLATE } from "./contract-template.js";
+import { CONTRACT_TEMPLATE_EN } from "./contract-template-en.js";
 import { DEFAULT_WA_MESSAGES, WA_KINDS, unknownVariables } from "../services/waTemplates.js";
 
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "الوقت بصيغة HH:mm");
@@ -214,6 +215,91 @@ export const settingDefinitions = {
       .refine((v) => !v.enabled || v.licenseNumber !== null, { message: "أدخل رقم الترخيص قبل إظهار القسم", path: ["licenseNumber"] }),
     initial: { enabled: false, licenseNumber: null, text: "مرخصة من وزارة السياحة" },
   },
+  /**
+   * المحتوى بالإنجليزية للموقع الإنجليزي وبوابة الضيف والعقد. كل نص فارغ يظهر مكانه النص العربي.
+   * ترجمة النصوص المعتمدة بالعربية؛ يعدّلها المالك من الإعدادات.
+   */
+  contentEn: {
+    public: true,
+    schema: z.object({
+      general: z.object({ name: text(120), tagline: text(120), welcome: text(200), description: text(1000), location: z.object({ district: text(80), city: text(80), country: text(80) }) }),
+      houseRules: z.array(text(300)).max(50),
+      faqs: z.array(z.object({ q: text(300), a: text(2000) })).max(50),
+      cancellationPolicy: z.string().trim().max(5000).nullable(),
+      gathernNotice: text(500),
+      tourismLicenseText: text(120),
+      /** نص كل عبارة في الشريط المتحرك بالإنجليزية، بمعرّف العبارة */
+      ticker: z.record(z.string().max(40), z.string().trim().max(200)).default({}),
+    }),
+    initial: {
+      general: {
+        name: "Al Jood Rest House",
+        tagline: "Al Aziziyah · Al Khobar",
+        welcome: "Welcome to Al Jood Rest House",
+        description:
+          "A quiet place for family and friends, with indoor and outdoor seating, a fully equipped kitchen, a court and play areas for children, in a refined and relaxing setting.",
+        location: { district: "Al Aziziyah", city: "Al Khobar", country: "Saudi Arabia" },
+      },
+      houseRules: [
+        "Keep the rest house clean.",
+        "Hand the rest house back in good condition.",
+        "The tenant bears the cost of any damage caused during the stay.",
+        "Do not use the rest house for any activity that breaks the law or public decency.",
+        "Do not disturb the neighbours.",
+        "Do not use loudspeakers in the outdoor areas.",
+        "No pets.",
+        "No smoking inside the rooms and annexes.",
+        "Keep the doors closed to protect the rooms and air conditioners from insects.",
+        "Switch off the lights and close the doors when leaving.",
+        "Take care of the appliances and facilities.",
+        "Follow the safety instructions.",
+      ],
+      faqs: [
+        { q: "What are the check-in and check-out times?", a: "Check-in is at 2:00 PM and check-out is at 4:00 AM the following day." },
+        {
+          q: "How much does it cost to book the entire rest house?",
+          a: "SAR 950 per day from Sunday to Wednesday, and SAR 1,200 per day from Thursday to Saturday. Prices may differ in seasons and on special dates; you see the final price before sending your booking request.",
+        },
+        {
+          q: "Can I book only part of the rest house?",
+          a: "Some facilities can be booked on their own on certain days, outside seasons. What is available and its price appear when you book.",
+        },
+        {
+          q: "How can I pay?",
+          a: "By bank transfer, or by booking through the Gathern platform. The bank transfer details appear after you send your booking request.",
+        },
+        {
+          q: "When is my booking confirmed?",
+          a: "After you send your request, we contact you on WhatsApp to agree the details and ask for the deposit. The booking is confirmed once the deposit has arrived, and the contract is sent to you.",
+        },
+        {
+          q: "Are there extra fees when booking through Gathern?",
+          a: "Gathern may add its own fees to the base price under its terms; they are shown to you on the platform.",
+        },
+        { q: "Are pets allowed?", a: "No, pets are not allowed." },
+        { q: "Is smoking allowed?", a: "Smoking is not allowed inside the rooms and annexes." },
+        { q: "Can I use loudspeakers?", a: "Loudspeakers are not allowed in the outdoor areas, out of respect for the neighbours." },
+        { q: "Is there internet?", a: "Yes, there is high-speed internet. The Wi-Fi details are in your private link after the booking is confirmed." },
+      ],
+      cancellationPolicy: [
+        "The booking amount is refunded in full if the booking is cancelled at least 72 hours before check-in.",
+        "If the booking is cancelled less than 72 hours before check-in, the booking amount is not refunded.",
+        "The security deposit is refunded in full in all cancellations.",
+        "The booking date may be changed once only, subject to availability, at the price of the new date.",
+        "If the tenant does not arrive on the booked date without cancelling in advance, the booking amount is not refunded.",
+      ].join("\n"),
+      gathernNotice:
+        "You can also book through the Gathern platform; note that the platform's own fees may be added to the base price under its terms.",
+      tourismLicenseText: "Licensed by the Ministry of Tourism",
+      ticker: {
+        welcome: "Welcome to Al Jood Rest House.",
+        privacy: "Enjoy your time in privacy and comfort.",
+        discover: "Discover our facilities and booking options.",
+        offers: "Special offers and perks for Al Jood guests.",
+        book: "Book your date now.",
+      },
+    },
+  },
   // ─── خاصة ───
   bank: {
     public: false,
@@ -272,6 +358,8 @@ export const settingDefinitions = {
       departureInstructions: z.array(text(300)).max(30),
       /** تعليمات الوصول (تُرسل مع رمز الدخول) */
       arrivalInstructions: z.string().trim().max(500).nullable().default(null),
+      /** بالإنجليزية للضيوف الذين يتحدثون الإنجليزية */
+      departureInstructionsEn: z.array(text(300)).max(30).default(["Switch off the lights and close the doors when leaving.", "Hand the rest house back in good condition."]),
       /** ساعات بقاء رابط الضيف صالحًا بعد وقت الخروج */
       linkGraceHours: z.number().int().min(0).max(24 * 14),
       /** متى يظهر رمز الدخول وبيانات الواي فاي في البوابة: يوم الدخول فقط، أو فور فتح الرابط */
@@ -289,6 +377,7 @@ export const settingDefinitions = {
       linkGraceHours: 12,
       showCodesFrom: "CHECKIN_DAY",
       arrivalInstructions: null,
+      departureInstructionsEn: ["Switch off the lights and close the doors when leaving.", "Hand the rest house back in good condition."],
     },
   },
   /** أتمتة رسائل واتساب للضيوف. متوقفة افتراضيًا: لا تُرسل رسالة قبل ربط الحساب واعتماد القوالب وتشغيلها من المالك. */
@@ -351,8 +440,12 @@ export const settingDefinitions = {
   },
   contract: {
     public: false,
-    schema: z.object({ template: z.string().trim().min(1).max(20000) }),
-    initial: { template: CONTRACT_TEMPLATE },
+    schema: z.object({
+      template: z.string().trim().min(1).max(20000),
+      /** النص الإنجليزي للعقد ثنائي اللغة (نفس البنود بنفس الترتيب) */
+      templateEn: z.string().trim().min(1).max(20000).default(CONTRACT_TEMPLATE_EN),
+    }),
+    initial: { template: CONTRACT_TEMPLATE, templateEn: CONTRACT_TEMPLATE_EN },
   },
 } as const;
 

@@ -115,6 +115,7 @@ const SECTIONS: SectionDef[] = [
       { path: "wifiPassword", label: "كلمة مرور الواي فاي", type: "text", ltr: true },
       { path: "arrivalInstructions", label: "تعليمات الوصول (تُرسل مع رمز الدخول)", type: "textarea", hint: "مثل: البوابة الثانية جهة الشرق. سطر واحد يُفضل." },
       { path: "departureInstructions", label: "إرشادات المغادرة (كل سطر إرشاد)", type: "lines" },
+      { path: "departureInstructionsEn", label: "إرشادات المغادرة بالإنجليزية (للضيف الذي اختار الإنجليزية)", type: "lines", ltr: true },
       { path: "linkGraceHours", label: "ساعات بقاء الرابط بعد وقت الخروج", type: "number" },
       { path: "showCodesFrom", label: "متى يظهر رمز الدخول والواي فاي", type: "select", options: [["CHECKIN_DAY", "يوم الدخول فقط"], ["IMMEDIATELY", "فور فتح الرابط"]] },
     ],
@@ -293,8 +294,9 @@ const PLACEHOLDERS = [
   ["{{cancellationPolicy}}", "سياسة الإلغاء (في سطر مستقل)"],
 ];
 
-function ContractEditor({ initial }: { initial: string }) {
+function ContractEditor({ initial }: { initial: { template: string; templateEn: string } }) {
   const [text, setText] = useState(initial);
+  const [lang, setLang] = useState<"ar" | "en">("ar");
   const [saved, setSaved] = useState(false);
   const m = useMutation();
   // Follow new data from the server without wiping what was just typed (no delayed reset after the first render).
@@ -306,6 +308,9 @@ function ContractEditor({ initial }: { initial: string }) {
   return (
     <Card title="نص العقد">
       <p className="-mt-2 mb-3 text-sm text-jood-ink/60">
+        العقد يصدر بالعربية والإنجليزية جنبًا إلى جنب، والنص العربي هو المعتمد. إذا عدّلت بندًا في أحد النصين فعدّل البند نفسه في الآخر، بالترتيب نفسه.
+      </p>
+      <p className="mb-3 text-sm text-jood-ink/60">
         «# » عنوان العقد، «## » عنوان بند، «1. » بند مرقّم، «- » نقطة، وأي سطر آخر فقرة. المتغيرات يملؤها النظام من بيانات كل حجز:
       </p>
       <dl className="mb-4 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
@@ -313,11 +318,126 @@ function ContractEditor({ initial }: { initial: string }) {
           <div key={k} className="flex gap-2"><dt dir="ltr" className="font-mono text-jood-green">{k}</dt><dd className="text-jood-ink/65">{v}</dd></div>
         ))}
       </dl>
-      <textarea aria-label="نص العقد" rows={24} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-[13px] leading-6`} />
+      <div className="mb-3 flex gap-2" role="tablist" aria-label="لغة النص">
+        {([["ar", "النص العربي"], ["en", "النص الإنجليزي"]] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={lang === k} onClick={() => setLang(k)} className={`rounded-full px-4 py-1.5 text-sm ${lang === k ? "bg-jood-green text-jood-beige" : "bg-jood-beige text-jood-ink/75"}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {lang === "ar" ? (
+        <textarea aria-label="نص العقد" rows={24} value={text.template} onChange={(e) => setText({ ...text, template: e.target.value })} className={`${inputClass} font-mono text-[13px] leading-6`} />
+      ) : (
+        <textarea aria-label="نص العقد بالإنجليزية" dir="ltr" lang="en" rows={24} value={text.templateEn} onChange={(e) => setText({ ...text, templateEn: e.target.value })} className={`${inputClass} font-mono text-[13px] leading-6`} />
+      )}
       <div className="mt-3 flex items-center gap-3">
-        <Button busy={m.busy} onClick={async () => { if (await m.run("/api/admin/settings/contract", "PUT", { template: text })) { setSaved(true); setTimeout(() => setSaved(false), 2500); } }}>حفظ</Button>
+        <Button busy={m.busy} onClick={async () => { if (await m.run("/api/admin/settings/contract", "PUT", text)) { setSaved(true); setTimeout(() => setSaved(false), 2500); } }}>حفظ</Button>
         {saved && <span className="text-sm text-emerald-700">تم الحفظ — ينطبق على العقود التي تُفتح من الآن</span>}
       </div>
+      <div className="mt-3"><ErrorNote>{m.error}</ErrorNote></div>
+    </Card>
+  );
+}
+
+interface ContentEn {
+  general: { name: string; tagline: string; welcome: string; description: string; location: { district: string; city: string; country: string } };
+  houseRules: string[];
+  faqs: { q: string; a: string }[];
+  cancellationPolicy: string | null;
+  gathernNotice: string;
+  tourismLicenseText: string;
+  ticker: Record<string, string>;
+}
+
+const EN_FIELDS: FieldDef[] = [
+  { path: "general.name", label: "اسم الاستراحة", type: "text", ltr: true },
+  { path: "general.tagline", label: "العبارة القصيرة أعلى الصفحة", type: "text", ltr: true },
+  { path: "general.welcome", label: "العبارة الترحيبية", type: "text", ltr: true },
+  { path: "general.description", label: "الوصف المختصر", type: "textarea", ltr: true },
+  { path: "general.location.district", label: "الحي", type: "text", ltr: true },
+  { path: "general.location.city", label: "المدينة", type: "text", ltr: true },
+  { path: "general.location.country", label: "الدولة", type: "text", ltr: true },
+  { path: "tourismLicenseText", label: "عبارة الترخيص", type: "text", ltr: true },
+  { path: "houseRules", label: "تعليمات الاستراحة (كل سطر تعليمة)", type: "lines", rows: 12, ltr: true },
+  { path: "cancellationPolicy", label: "سياسة الإلغاء والاسترداد", type: "textarea", rows: 6, ltr: true },
+  { path: "gathernNotice", label: "تنبيه رسوم جاذر إن", type: "textarea", ltr: true },
+];
+
+/**
+ * The English version of the owner's texts, shown on the English site, in the guest portal and in
+ * the English side of the contract. A text left empty shows its Arabic version instead.
+ */
+function ContentEnEditor({ initial, ticker, canEdit }: { initial: ContentEn; ticker: TickerValue | undefined; canEdit: boolean }) {
+  const [value, setValue] = useState(initial);
+  const [saved, setSaved] = useState(false);
+  const m = useMutation();
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) {
+    setSeen(initial);
+    setValue(initial);
+  }
+  async function save() {
+    const clean: ContentEn = {
+      ...value,
+      houseRules: value.houseRules.map((x) => x.trim()).filter(Boolean),
+      faqs: value.faqs.filter((x) => x.q.trim() && x.a.trim()),
+      ticker: Object.fromEntries(Object.entries(value.ticker).filter(([, t]) => t.trim())),
+    };
+    const r = await m.run<{ value: ContentEn }>("/api/admin/settings/contentEn", "PUT", clean);
+    if (r) {
+      setValue(r.value);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    }
+  }
+  return (
+    <Card title="المحتوى بالإنجليزية">
+      <p className="-mt-2 mb-4 text-sm text-jood-ink/60">
+        يظهر لمن يختار «English» في الموقع، وللضيف الذي لغته الإنجليزية في بوابته، وفي الجانب الإنجليزي من العقد. أسماء المرافق بالإنجليزية تُعدّل من صفحة المرافق.
+      </p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {EN_FIELDS.map((f) => (
+          <Field key={f.path} label={f.label} hint={f.hint} className={f.type === "textarea" || f.type === "lines" ? "md:col-span-2" : ""}>
+            <Input def={f} value={get(value, f.path)} onChange={(v) => setValue((old) => set(old, f.path, v) as ContentEn)} disabled={!canEdit} />
+          </Field>
+        ))}
+      </div>
+
+      <h3 className="mt-6 mb-2 font-display text-base font-semibold text-jood-green">الأسئلة الشائعة بالإنجليزية</h3>
+      <ol className="space-y-3">
+        {value.faqs.map((f, i) => (
+          <li key={i} className="flex items-start gap-2 rounded-xl border border-jood-green/10 p-3" dir="ltr">
+            <div className="flex-1 space-y-2">
+              <input aria-label={`Question ${i + 1}`} value={f.q} disabled={!canEdit} onChange={(e) => setValue({ ...value, faqs: value.faqs.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)) })} className={inputClass} />
+              <textarea aria-label={`Answer ${i + 1}`} rows={2} value={f.a} disabled={!canEdit} onChange={(e) => setValue({ ...value, faqs: value.faqs.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)) })} className={inputClass} />
+            </div>
+            {canEdit && (
+              <Button variant="ghost" aria-label="حذف السؤال" onClick={() => setValue({ ...value, faqs: value.faqs.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></Button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {canEdit && <Button variant="secondary" className="mt-3" onClick={() => setValue({ ...value, faqs: [...value.faqs, { q: "", a: "" }] })}><Plus className="size-4" /> سؤال</Button>}
+
+      {ticker && ticker.items.length > 0 && (
+        <>
+          <h3 className="mt-6 mb-2 font-display text-base font-semibold text-jood-green">عبارات الشريط الإخباري بالإنجليزية</h3>
+          <div className="space-y-3">
+            {ticker.items.map((t) => (
+              <Field key={t.id} label={t.text}>
+                <input dir="ltr" value={value.ticker[t.id] ?? ""} disabled={!canEdit} onChange={(e) => setValue({ ...value, ticker: { ...value.ticker, [t.id]: e.target.value } })} className={`${inputClass} text-end`} />
+              </Field>
+            ))}
+          </div>
+        </>
+      )}
+
+      {canEdit && (
+        <div className="mt-5 flex items-center gap-3">
+          <Button busy={m.busy} onClick={save}>حفظ</Button>
+          {saved && <span className="text-sm text-emerald-700">تم الحفظ</span>}
+        </div>
+      )}
       <div className="mt-3"><ErrorNote>{m.error}</ErrorNote></div>
     </Card>
   );
@@ -412,6 +532,7 @@ const TABS = [
   { id: "rules", label: "التعليمات والأسئلة", keys: ["houseRules", "faqs"] },
   { id: "guest", label: "بوابة الضيف", keys: ["guestPortal"] },
   { id: "lock", label: "قفل الباب", keys: ["doorLock", "lockStatus"] },
+  { id: "english", label: "الإنجليزية", keys: ["contentEn"] },
   { id: "contract", label: "العقد", keys: ["contract"] },
   { id: "notify", label: "الإشعارات", keys: ["notifications"] },
   { id: "account", label: "حسابي", keys: [] },
@@ -444,7 +565,8 @@ export default function SettingsPage() {
         <div className="space-y-5" role="tabpanel">
           {current.keys.map((key) => {
             if (key === "faqs") return <FaqEditor key={key} initial={(data.faqs as { q: string; a: string }[]) ?? []} canEdit={owner} />;
-            if (key === "contract") return owner ? <ContractEditor key={key} initial={(data.contract as { template: string })?.template ?? ""} /> : null;
+            if (key === "contract") return owner ? <ContractEditor key={key} initial={data.contract as { template: string; templateEn: string }} /> : null;
+            if (key === "contentEn") return data.contentEn ? <ContentEnEditor key={key} initial={data.contentEn as ContentEn} ticker={data.ticker as TickerValue | undefined} canEdit={owner} /> : null;
             if (key === "lockStatus") return owner ? <LockStatusCard key={key} /> : null;
             if (key === "ticker") return <TickerEditor key={key} initial={data.ticker as TickerValue} canEdit={owner} />;
             if (key === "licenseLogo") return <LicenseLogoCard key={key} canEdit={owner} />;

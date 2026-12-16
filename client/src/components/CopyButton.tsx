@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useLang } from "../lib/i18n";
 
-export default function CopyButton({ value, label = "نسخ" }: { value: string; label?: string }) {
+export default function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { tr } = useLang();
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -18,7 +20,7 @@ export default function CopyButton({ value, label = "نسخ" }: { value: string;
       className="inline-flex items-center gap-1.5 rounded-full border border-jood-green/20 px-3 py-1 text-xs text-jood-green transition hover:bg-jood-green hover:text-jood-beige"
     >
       {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
-      {copied ? "تم النسخ" : label}
+      {copied ? tr("تم النسخ", "Copied") : (label ?? tr("نسخ", "Copy"))}
     </button>
   );
 }

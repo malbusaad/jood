@@ -437,9 +437,30 @@ describe("contract", () => {
     const r = await book([full.id], SUN);
     const b = await db.booking.findUniqueOrThrow({ where: { reference: r.body.reference } });
     const c = (await agent.get(`/api/admin/bookings/${b.id}/contract`)).body;
-    expect(c.blocks.map((x: { type: string }) => x.type)).toEqual(["title", "heading", "paragraph", "table"]);
+    expect(c.blocks.map((x: { type: string }) => x.type)).toEqual(["title", "heading", "paragraph", "biTable"]);
     expect(JSON.stringify(c.blocks)).toContain(IBAN);
     expect(c.warnings).toEqual(["متغيرات غير معروفة في نص العقد: {{oops}}"]);
+  });
+
+  it("is bilingual: each clause in Arabic next to its English translation, tables once with both labels", async () => {
+    const { agent } = await signedIn(app);
+    const full = await fullResource();
+    const r = await book([full.id], SUN);
+    const b = await db.booking.findUniqueOrThrow({ where: { reference: r.body.reference } });
+    const c = (await agent.get(`/api/admin/bookings/${b.id}/contract`)).body;
+    expect(c.bilingual.titleAr).toBe("عقد حجز استراحة الجود");
+    expect(c.bilingual.titleEn).toBe("Al Jood Rest House — Booking Contract");
+    const secs = c.bilingual.sections as { ar: unknown[]; en: unknown[]; tables: { type: string; rows: { ar: string; en: string }[] }[] }[];
+    expect(secs).toHaveLength(8); // preamble + 7 clauses
+    expect(JSON.stringify(secs[1]!.en)).toContain("Clause 1: Booking details");
+    const details = secs[1]!.tables[0]!;
+    expect(details.type).toBe("biTable");
+    expect(details.rows[0]).toMatchObject({ ar: "المحجوز", en: "Booked", value: "الاستراحة كاملة", valueEn: "Entire rest house" });
+    expect(secs[1]!.tables[1]!.type).toBe("biPrices");
+    expect(JSON.stringify(secs[4]!.en)).toContain("Keep the rest house clean.");
+    expect(JSON.stringify(secs[6]!.en)).toContain("72 hours");
+    // Tables appear once (not again on the English side).
+    expect(JSON.stringify(secs.map((x) => x.en))).not.toContain("biTable");
   });
 });
 

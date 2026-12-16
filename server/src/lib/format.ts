@@ -30,3 +30,22 @@ export function formatTimeAr(hhmm: string): string {
   else period = "مساءً";
   return `${h12}:${mStr} ${period}`;
 }
+
+const dateFmtEn = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+/** 1200 → «SAR 1,200» */
+export function formatSAREn(amount: number | string): string {
+  return `SAR ${numberFmt.format(Number(amount))}`;
+}
+
+/** "2026-11-12" → «Thu, 12 Nov 2026» */
+export function formatDateEn(iso: string): string {
+  return dateFmtEn.format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** "14:00" → «2:00 PM» */
+export function formatTimeEn(hhmm: string): string {
+  const [hStr, mStr = "00"] = hhmm.split(":");
+  const h = Number(hStr);
+  return `${h % 12 === 0 ? 12 : h % 12}:${mStr} ${h < 12 ? "AM" : "PM"}`;
+}

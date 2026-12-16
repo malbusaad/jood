@@ -1,4 +1,7 @@
+import { currentLang } from "./i18n";
+
 export const DAY_NAMES = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] as const;
+export const DAY_NAMES_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
 export interface PriceGroup {
   label: string;
@@ -26,6 +29,11 @@ export function groupWeekdayPrices(prices: (number | null)[]): PriceGroup[] {
       const run = runs.at(-1);
       if (run && run.at(-1) === d - 1) run.push(d);
       else runs.push([d]);
+    }
+    if (currentLang() === "en") {
+      const parts = runs.map((r) => (r.length === 1 ? DAY_NAMES_EN[r[0]!]! : `${DAY_NAMES_EN[r[0]!]!} to ${DAY_NAMES_EN[r.at(-1)!]!}`));
+      g.label = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)!}`;
+      continue;
     }
     const parts = runs.map((r) => (r.length === 1 ? DAY_NAMES[r[0]!]! : `${DAY_NAMES[r[0]!]!} إلى ${DAY_NAMES[r.at(-1)!]!}`));
     g.label = parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join("، ")} و${parts.at(-1)!}`;

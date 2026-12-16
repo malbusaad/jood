@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { DayPicker, type DayButtonProps } from "react-day-picker";
-import { ar } from "react-day-picker/locale";
+import { ar, enGB } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import { CheckCircle2, Info, Loader2 } from "lucide-react";
 import { api, ApiError } from "../api/client";
@@ -9,6 +9,7 @@ import type { DepositTiming, PaymentPlan, BookingOption, BookingReceipt, Calenda
 import { formatDateAr, formatSAR, toIso } from "../lib/format";
 import { useSiteContent } from "../hooks/useSiteContent";
 import CopyButton from "./CopyButton";
+import { currentLang, useLang } from "../lib/i18n";
 
 const numberFmt = new Intl.NumberFormat("en-US");
 
@@ -26,7 +27,7 @@ function DayWithPrice({ day, modifiers, children, ...props }: DayButtonProps) {
       <span className="block leading-none">{children}</span>
       {!modifiers.disabled && info && (
         <span className="mt-1 block text-[10px] leading-none opacity-75">
-          {info.available && info.price !== null ? numberFmt.format(info.price) : "محجوز"}
+          {info.available && info.price !== null ? numberFmt.format(info.price) : currentLang() === "en" ? "Booked" : "محجوز"}
         </span>
       )}
     </button>
@@ -49,6 +50,7 @@ function Step({ n, title, children, id }: { n: number; title: string; children: 
 
 /** The booking request form. Every price and availability shown here comes from the server. */
 export default function BookingForm() {
+  const { tr, en } = useLang();
   const site = useSiteContent();
   const today = useMemo(() => {
     const d = new Date();
@@ -96,7 +98,12 @@ export default function BookingForm() {
     api<{ options: BookingOption[]; maxNights: number }>(`/api/public/options?startDate=${toIso(date)}&nights=${nights}`)
       .then((r) => {
         if (cancelled) return;
-        setOptions(r.options);
+        // English visitors see the owner's English names (Arabic when none was written).
+        setOptions(
+          currentLang() === "en"
+            ? r.options.map((o) => ({ ...o, name: o.nameEn || o.name, description: o.descriptionEn ?? o.description, amenities: o.amenitiesEn ?? o.amenities, reason: o.reason }))
+            : r.options,
+        );
         setMaxNights(r.maxNights);
         const full = r.options.find((o) => o.kind === "FULL");
         setMode(full?.available || !r.options.some((o) => o.kind === "PART" && o.available) ? "FULL" : "PART");
@@ -124,7 +131,7 @@ export default function BookingForm() {
       body: JSON.stringify({ resourceIds: selection, startDate: toIso(date), nights, ...(appliedCode ? { discountCode: appliedCode } : {}) }),
     })
       .then((q) => !cancelled && setQuote(q))
-      .catch(() => !cancelled && setQuote({ available: false, reason: "تعذر حساب السعر، حاول مرة أخرى" }));
+      .catch(() => !cancelled && setQuote({ available: false, reason: tr("تعذر حساب السعر، حاول مرة أخرى", "Could not work out the price; please try again") }));
     return () => {
       cancelled = true;
     };
@@ -154,26 +161,27 @@ export default function BookingForm() {
           guestCount: form.guestCount ? Number(form.guestCount) : null,
           notes: form.notes || null,
           acceptTerms: form.acceptTerms,
+          language: currentLang(),
           website: form.website,
         }),
       });
       setReceipt(r);
       window.scrollTo?.({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "تعذر إرسال الطلب، حاول مرة أخرى");
+      setError(err instanceof ApiError ? err.message : tr("تعذر إرسال الطلب، حاول مرة أخرى", "Could not send the request; please try again"));
       if (err instanceof ApiError && err.status === 409) setRefreshKey((k) => k + 1);
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (receipt) return <Receipt receipt={receipt} phone={form.phone} />;
+  if (receipt) return <Receipt receipt={en && options ? { ...receipt, items: selection.map((id) => options.find((o) => o.id === id)?.name ?? "").filter(Boolean) } : receipt} phone={form.phone} />;
 
   const input = "w-full rounded-xl border border-jood-green/20 bg-white px-4 py-3 outline-none transition focus:border-jood-gold";
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <Step n={1} title="اختر التاريخ">
+      <Step n={1} title={tr("اختر التاريخ", "Choose the date")}>
         <div className="jood-calendar jood-picker overflow-x-auto">
           <DaysContext.Provider value={days}>
             <DayPicker
@@ -189,8 +197,8 @@ export default function BookingForm() {
                   setTimeout(() => document.getElementById("booking-step-2")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 120);
                 }
               }}
-              locale={ar}
-              dir="rtl"
+              locale={currentLang() === "en" ? enGB : ar}
+              dir={currentLang() === "en" ? "ltr" : "rtl"}
               numerals="latn"
               weekStartsOn={0}
               month={month}
@@ -203,9 +211,9 @@ export default function BookingForm() {
             />
           </DaysContext.Provider>
         </div>
-        <p className="mt-2 text-xs text-jood-ink/60">الأسعار تحت الأيام للاستراحة كاملة. «محجوز» تعني أن الاستراحة كاملة غير متاحة، وقد تتوفر أجزاء منها.</p>
+        <p className="mt-2 text-xs text-jood-ink/60">{tr("الأسعار تحت الأيام للاستراحة كاملة. «محجوز» تعني أن الاستراحة كاملة غير متاحة، وقد تتوفر أجزاء منها.", "Prices under the days are for the entire rest house. “Booked” means the entire rest house is taken; parts of it may still be available.")}</p>
         <label className="mt-5 flex flex-wrap items-center gap-3">
-          <span className="text-sm">عدد الأيام</span>
+          <span className="text-sm">{tr("عدد الأيام", "Number of days")}</span>
           <select value={nights} onChange={(e) => setNights(Number(e.target.value))} className="rounded-xl border border-jood-green/20 bg-white px-3 py-2">
             {Array.from({ length: maxNights }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>
@@ -215,17 +223,17 @@ export default function BookingForm() {
           </select>
           {date && (
             <span className="text-sm text-jood-ink/70">
-              من {formatDateAr(toIso(date))}
+              {tr("من", "From")} {formatDateAr(toIso(date))}
             </span>
           )}
         </label>
       </Step>
 
       {date && (
-        <Step n={2} title="ماذا تريد أن تحجز؟" id="booking-step-2">
+        <Step n={2} title={tr("ماذا تريد أن تحجز؟", "What would you like to book?")} id="booking-step-2">
           {!options ? (
             <p className="flex items-center gap-2 text-sm text-jood-ink/60">
-              <Loader2 aria-hidden className="size-4 animate-spin" /> جارٍ التحقق من الإتاحة…
+              <Loader2 aria-hidden className="size-4 animate-spin" /> {tr("جارٍ التحقق من الإتاحة…", "Checking availability…")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -244,7 +252,7 @@ export default function BookingForm() {
                 <div className={`rounded-2xl border p-4 ${mode === "PART" ? "border-jood-gold bg-jood-gold/10" : "border-jood-green/15"}`}>
                   <label className="flex cursor-pointer items-center gap-3">
                     <input type="radio" name="mode" checked={mode === "PART"} onChange={() => setMode("PART")} disabled={!partOptions.some((p) => p.available)} className="accent-jood-green" />
-                    <span className="font-medium">أجزاء من الاستراحة</span>
+                    <span className="font-medium">{tr("أجزاء من الاستراحة", "Parts of the rest house")}</span>
                   </label>
                   {mode === "PART" && (
                     <ul className="mt-3 space-y-2 ps-7">
@@ -262,7 +270,7 @@ export default function BookingForm() {
                               <span className="block">{p.name}</span>
                               <span className="block text-xs text-jood-ink/60">
                                 {p.available ? formatSAR(p.total!) : p.reason}
-                                {p.amenities.length > 0 && ` · يشمل: ${p.amenities.join("، ")}`}
+                                {p.amenities.length > 0 && ` · ${tr("يشمل", "Includes")}: ${p.amenities.join(tr("، ", ", "))}`}
                               </span>
                             </span>
                           </label>
@@ -273,7 +281,7 @@ export default function BookingForm() {
                 </div>
               )}
               {full && !full.available && !partOptions.some((p) => p.available) && (
-                <p className="text-sm text-jood-ink/70">لا يوجد ما يمكن حجزه في هذا التاريخ. جرّب تاريخًا آخر.</p>
+                <p className="text-sm text-jood-ink/70">{tr("لا يوجد ما يمكن حجزه في هذا التاريخ. جرّب تاريخًا آخر.", "Nothing is available to book on this date. Please try another date.")}</p>
               )}
             </div>
           )}
@@ -281,7 +289,7 @@ export default function BookingForm() {
       )}
 
       {quote && (
-        <Step n={3} title="السعر">
+        <Step n={3} title={tr("السعر", "Price")}>
           {quote.available ? (
             <div>
               <table className="w-full text-sm">
@@ -291,10 +299,10 @@ export default function BookingForm() {
                       <td className="py-2">
                         {formatDateAr(l.date)}
                         {l.ruleKind && l.ruleKind !== "WEEKDAY" && l.ruleLabel && (
-                          <span className="mt-1 block w-fit rounded-full bg-jood-gold/15 px-2 py-0.5 text-xs text-jood-green">{l.ruleLabel}</span>
+                          <span className="mt-1 block w-fit rounded-full bg-jood-gold/15 px-2 py-0.5 text-xs text-jood-green">{en ? (l.ruleKind === "SEASON" ? "Season price" : "Special date price") : l.ruleLabel}</span>
                         )}
                       </td>
-                      <td className="py-2 text-jood-ink/70">{l.resourceName}</td>
+                      <td className="py-2 text-jood-ink/70">{en ? (options?.find((o) => o.id === l.resourceId)?.name ?? l.resourceName) : l.resourceName}</td>
                       <td className="whitespace-nowrap py-2 text-end">{formatSAR(Number(l.price))}</td>
                     </tr>
                   ))}
@@ -303,20 +311,20 @@ export default function BookingForm() {
               <dl className="mt-4 space-y-1 text-sm">
                 {quote.discount && (
                   <>
-                    <div className="flex justify-between text-jood-ink/70"><dt>مبلغ الحجز قبل الخصم</dt><dd>{formatSAR(quote.subtotal ?? quote.total + quote.discount.amount)}</dd></div>
-                    <div className="flex justify-between text-emerald-700"><dt>الخصم (<span dir="ltr">{quote.discount.code}</span>)</dt><dd>− {formatSAR(quote.discount.amount)}</dd></div>
+                    <div className="flex justify-between text-jood-ink/70"><dt>{tr("مبلغ الحجز قبل الخصم", "Booking amount before discount")}</dt><dd>{formatSAR(quote.subtotal ?? quote.total + quote.discount.amount)}</dd></div>
+                    <div className="flex justify-between text-emerald-700"><dt>{tr("الخصم", "Discount")} (<span dir="ltr">{quote.discount.code}</span>)</dt><dd>− {formatSAR(quote.discount.amount)}</dd></div>
                   </>
                 )}
-                <div className="flex justify-between"><dt>{quote.discount ? "مبلغ الحجز بعد الخصم" : "مبلغ الحجز"}</dt><dd>{formatSAR(quote.total)}</dd></div>
+                <div className="flex justify-between"><dt>{quote.discount ? tr("مبلغ الحجز بعد الخصم", "Booking amount after discount") : tr("مبلغ الحجز", "Booking amount")}</dt><dd>{formatSAR(quote.total)}</dd></div>
                 {quote.deposit > 0 && (
-                  <div className="flex justify-between text-jood-ink/70"><dt>مبلغ التأمين (يُسترد بعد المغادرة)</dt><dd>{formatSAR(quote.deposit)}</dd></div>
+                  <div className="flex justify-between text-jood-ink/70"><dt>{tr("مبلغ التأمين (يُسترد بعد المغادرة)", "Security deposit (refunded after departure)")}</dt><dd>{formatSAR(quote.deposit)}</dd></div>
                 )}
                 <div className="flex justify-between border-t border-jood-green/10 pt-2 font-display text-lg font-semibold text-jood-green">
-                  <dt>الإجمالي المستحق</dt><dd>{formatSAR(quote.payable)}</dd>
+                  <dt>{tr("الإجمالي المستحق", "Total due")}</dt><dd>{formatSAR(quote.payable)}</dd>
                 </div>
               </dl>
               <div className="mt-5 border-t border-jood-green/10 pt-4">
-                <label htmlFor="discount-code" className="text-sm">كود الخصم (اختياري)</label>
+                <label htmlFor="discount-code" className="text-sm">{tr("كود الخصم (اختياري)", "Discount code (optional)")}</label>
                 <div className="mt-1 flex gap-2">
                   <input
                     id="discount-code"
@@ -335,16 +343,16 @@ export default function BookingForm() {
                   />
                   {appliedCode && quote.discount ? (
                     <button type="button" onClick={() => { setAppliedCode(null); setCodeInput(""); }} className="rounded-xl border border-jood-green/20 px-4 text-sm">
-                      إزالة
+                      {tr("إزالة", "Remove")}
                     </button>
                   ) : (
                     <button type="button" disabled={!codeInput.trim()} onClick={() => setAppliedCode(codeInput.trim())} className="rounded-xl bg-jood-green px-4 text-sm text-jood-beige disabled:opacity-50">
-                      تطبيق
+                      {tr("تطبيق", "Apply")}
                     </button>
                   )}
                 </div>
                 {appliedCode && quote.discountError && <p role="alert" className="mt-2 text-sm text-red-700">{quote.discountError}</p>}
-                {quote.discount && <p className="mt-2 text-sm text-emerald-700">تم تطبيق الخصم. التأمين لا يدخل في الخصم.</p>}
+                {quote.discount && <p className="mt-2 text-sm text-emerald-700">{tr("تم تطبيق الخصم. التأمين لا يدخل في الخصم.", "Discount applied. The security deposit is not discounted.")}</p>}
               </div>
               <PaymentChoice quote={quote} plan={plan} setPlan={setPlan} depositTiming={depositTiming} setDepositTiming={setDepositTiming} />
             </div>
@@ -355,35 +363,35 @@ export default function BookingForm() {
       )}
 
       {quote?.available && (
-        <Step n={4} title="بياناتك">
+        <Step n={4} title={tr("بياناتك", "Your details")}>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="text-sm">الاسم الثلاثي</span>
-              <input required autoComplete="name" placeholder="الاسم واسم الأب واسم العائلة" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 ${input}`} />
+              <span className="text-sm">{tr("الاسم الثلاثي", "Full name (three parts)")}</span>
+              <input required autoComplete="name" placeholder={tr("الاسم واسم الأب واسم العائلة", "First name, father's name, family name")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={`mt-1 ${input}`} />
             </label>
             <label className="block">
-              <span className="text-sm">رقم الهوية أو الإقامة</span>
+              <span className="text-sm">{tr("رقم الهوية أو الإقامة", "National ID or Iqama number")}</span>
               <input required inputMode="numeric" dir="ltr" maxLength={10} placeholder="1xxxxxxxxx" value={form.nationalId} onChange={(e) => setForm({ ...form, nationalId: e.target.value })} className={`mt-1 text-end ${input}`} />
-              <span className="mt-1 block text-xs text-jood-ink/60">يُستخدم في عقد الإيجار فقط، ويُحفظ مشفّرًا ولا يظهر في الموقع.</span>
+              <span className="mt-1 block text-xs text-jood-ink/60">{tr("يُستخدم في عقد الإيجار فقط، ويُحفظ مشفّرًا ولا يظهر في الموقع.", "Used only for the rental contract; stored encrypted and never shown on the site.")}</span>
             </label>
             <label className="block">
-              <span className="text-sm">رقم الجوال (واتساب)</span>
+              <span className="text-sm">{tr("رقم الجوال (واتساب)", "Mobile number (WhatsApp)")}</span>
               <input required type="tel" inputMode="tel" dir="ltr" autoComplete="tel" placeholder="05xxxxxxxx" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={`mt-1 text-end ${input}`} />
             </label>
             {/* Optional details folded away so the form stays short. */}
             <details className="group sm:col-span-2">
-              <summary className="cursor-pointer text-sm text-jood-green underline decoration-jood-gold underline-offset-4">تفاصيل إضافية (اختياري): البريد، عدد الضيوف، ملاحظات</summary>
+              <summary className="cursor-pointer text-sm text-jood-green underline decoration-jood-gold underline-offset-4">{tr("تفاصيل إضافية (اختياري): البريد، عدد الضيوف، ملاحظات", "More details (optional): email, number of guests, notes")}</summary>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <label className="block">
-                  <span className="text-sm">البريد الإلكتروني (اختياري)</span>
+                  <span className="text-sm">{tr("البريد الإلكتروني (اختياري)", "Email (optional)")}</span>
                   <input type="email" dir="ltr" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={`mt-1 text-end ${input}`} />
                 </label>
                 <label className="block">
-                  <span className="text-sm">عدد الضيوف المتوقع (اختياري)</span>
+                  <span className="text-sm">{tr("عدد الضيوف المتوقع (اختياري)", "Expected number of guests (optional)")}</span>
                   <input type="number" min={1} inputMode="numeric" value={form.guestCount} onChange={(e) => setForm({ ...form, guestCount: e.target.value })} className={`mt-1 ${input}`} />
                 </label>
                 <label className="block sm:col-span-2">
-                  <span className="text-sm">ملاحظات (اختياري)</span>
+                  <span className="text-sm">{tr("ملاحظات (اختياري)", "Notes (optional)")}</span>
                   <textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={`mt-1 ${input}`} />
                 </label>
               </div>
@@ -394,12 +402,14 @@ export default function BookingForm() {
           <label className="mt-5 flex items-start gap-3 text-sm">
             <input type="checkbox" checked={form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} className="mt-1 accent-jood-green" />
             <span>
-              قرأت <Link to="/terms" target="_blank" className="text-jood-green underline decoration-jood-gold underline-offset-4">الشروط والتعليمات</Link> وأوافق عليها.
+              {tr("قرأت", "I have read and accept the")} <Link to="/terms" target="_blank" className="text-jood-green underline decoration-jood-gold underline-offset-4">{tr("الشروط والتعليمات", "terms and house rules")}</Link>{tr(" وأوافق عليها.", ".")}
             </span>
           </label>
           <p className="mt-4 flex items-start gap-2 rounded-xl bg-jood-beige px-4 py-3 text-sm leading-7 text-jood-ink/80">
             <Info aria-hidden className="mt-1 size-4 shrink-0 text-jood-gold" />
-            هذا طلب حجز وليس حجزًا مؤكدًا. سيتواصل معك {site.general.name} عبر واتساب لتأكيد التفاصيل وإرسال العقد، ويتأكد الحجز بعد التحقق من وصول المبلغ. بإرسال الطلب توافق على استلام رسائل حجزك (التأكيد والتذكير ورمز الدخول) على واتساب من رقم الاستراحة.
+            {en
+              ? `This is a booking request, not a confirmed booking. ${site.general.name} will contact you on WhatsApp to confirm the details and send the contract; the booking is confirmed once the payment has arrived. By sending the request you agree to receive your booking messages (confirmation, reminders and the door code) on WhatsApp from the rest house number.`
+              : `هذا طلب حجز وليس حجزًا مؤكدًا. سيتواصل معك ${site.general.name} عبر واتساب لتأكيد التفاصيل وإرسال العقد، ويتأكد الحجز بعد التحقق من وصول المبلغ. بإرسال الطلب توافق على استلام رسائل حجزك (التأكيد والتذكير ورمز الدخول) على واتساب من رقم الاستراحة.`}
           </p>
           <button
             type="submit"
@@ -407,7 +417,7 @@ export default function BookingForm() {
             className="mt-5 inline-flex items-center gap-2 rounded-full bg-jood-green px-8 py-3.5 text-jood-beige transition hover:bg-jood-green-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting && <Loader2 aria-hidden className="size-4 animate-spin" />}
-            إرسال طلب الحجز
+            {tr("إرسال طلب الحجز", "Send booking request")}
           </button>
         </Step>
       )}
@@ -423,61 +433,63 @@ export default function BookingForm() {
 }
 
 function Receipt({ receipt, phone }: { receipt: BookingReceipt; phone: string }) {
+  const { tr, en } = useLang();
   return (
     <section className="rounded-3xl border border-jood-gold/40 bg-white/90 p-6 sm:p-8" aria-live="polite">
       <CheckCircle2 aria-hidden className="size-10 text-jood-gold" strokeWidth={1.25} />
-      <h2 className="mt-4 font-display text-2xl font-semibold text-jood-green">تم استلام طلب الحجز</h2>
+      <h2 className="mt-4 font-display text-2xl font-semibold text-jood-green">{tr("تم استلام طلب الحجز", "Booking request received")}</h2>
       <p className="mt-2 text-jood-ink/80">
-        رقم الطلب: <strong dir="ltr" className="font-display text-xl text-jood-green">{receipt.reference}</strong>
+        {tr("رقم الطلب:", "Request number:")} <strong dir="ltr" className="font-display text-xl text-jood-green">{receipt.reference}</strong>
       </p>
       <p className="mt-4 leading-8 text-jood-ink/80">
-        سنتواصل معك قريبًا عبر واتساب على الرقم <span dir="ltr">{phone}</span> لتأكيد التفاصيل وإرسال العقد. الحجز غير مؤكد حتى يتم التحقق من وصول المبلغ.
+        {tr("سنتواصل معك قريبًا عبر واتساب على الرقم", "We will contact you soon on WhatsApp at")} <span dir="ltr">{phone}</span>{" "}
+        {tr("لتأكيد التفاصيل وإرسال العقد. الحجز غير مؤكد حتى يتم التحقق من وصول المبلغ.", "to confirm the details and send the contract. The booking is not confirmed until the payment has arrived.")}
       </p>
 
       <dl className="mt-6 grid gap-2 rounded-2xl bg-jood-beige p-5 text-sm">
-        <div className="flex justify-between gap-4"><dt>المحجوز</dt><dd className="text-end">{receipt.items.join("، ")}</dd></div>
-        <div className="flex justify-between gap-4"><dt>الدخول</dt><dd>{formatDateAr(receipt.startDate)}</dd></div>
-        <div className="flex justify-between gap-4"><dt>الخروج</dt><dd>{formatDateAr(receipt.endDate)}</dd></div>
+        <div className="flex justify-between gap-4"><dt>{tr("المحجوز", "Booked")}</dt><dd className="text-end">{receipt.items.join(tr("، ", ", "))}</dd></div>
+        <div className="flex justify-between gap-4"><dt>{tr("الدخول", "Check-in")}</dt><dd>{formatDateAr(receipt.startDate)}</dd></div>
+        <div className="flex justify-between gap-4"><dt>{tr("الخروج", "Check-out")}</dt><dd>{formatDateAr(receipt.endDate)}</dd></div>
         {receipt.discount && (
-          <div className="flex justify-between gap-4 text-emerald-700"><dt>الخصم (<span dir="ltr">{receipt.discount.code}</span>)</dt><dd>− {formatSAR(receipt.discount.amount)}</dd></div>
+          <div className="flex justify-between gap-4 text-emerald-700"><dt>{tr("الخصم", "Discount")} (<span dir="ltr">{receipt.discount.code}</span>)</dt><dd>− {formatSAR(receipt.discount.amount)}</dd></div>
         )}
-        <div className="flex justify-between gap-4"><dt>مبلغ الحجز</dt><dd>{formatSAR(receipt.total)}</dd></div>
-        {receipt.deposit > 0 && <div className="flex justify-between gap-4"><dt>مبلغ التأمين (مسترد)</dt><dd>{formatSAR(receipt.deposit)}</dd></div>}
-        <div className="flex justify-between gap-4 border-t border-jood-green/10 pt-2 font-semibold text-jood-green"><dt>الإجمالي المستحق</dt><dd>{formatSAR(receipt.payable)}</dd></div>
+        <div className="flex justify-between gap-4"><dt>{tr("مبلغ الحجز", "Booking amount")}</dt><dd>{formatSAR(receipt.total)}</dd></div>
+        {receipt.deposit > 0 && <div className="flex justify-between gap-4"><dt>{tr("مبلغ التأمين (مسترد)", "Security deposit (refundable)")}</dt><dd>{formatSAR(receipt.deposit)}</dd></div>}
+        <div className="flex justify-between gap-4 border-t border-jood-green/10 pt-2 font-semibold text-jood-green"><dt>{tr("الإجمالي المستحق", "Total due")}</dt><dd>{formatSAR(receipt.payable)}</dd></div>
       </dl>
       {receipt.dueNow !== undefined && (
         <div className="mt-4 rounded-2xl border border-jood-gold/40 p-5 text-sm">
           <p className="flex justify-between gap-4 font-display text-lg font-semibold text-jood-green">
-            <span>المطلوب تحويله لتأكيد الحجز</span><span>{formatSAR(receipt.dueNow)}</span>
+            <span>{tr("المطلوب تحويله لتأكيد الحجز", "To transfer to confirm the booking")}</span><span>{formatSAR(receipt.dueNow)}</span>
           </p>
           <p className="mt-2 leading-7 text-jood-ink/75">
-            {receipt.paymentPlan === "DEPOSIT" ? `عربون ${formatSAR(receipt.upfront ?? 0)}` : `كامل مبلغ الحجز ${formatSAR(receipt.total)}`}
-            {receipt.depositTiming === "WITH_FIRST_PAYMENT" && receipt.deposit > 0 ? ` + التأمين ${formatSAR(receipt.deposit)}` : ""}.
+            {receipt.paymentPlan === "DEPOSIT" ? `${tr("عربون", "Deposit of")} ${formatSAR(receipt.upfront ?? 0)}` : `${tr("كامل مبلغ الحجز", "The full booking amount of")} ${formatSAR(receipt.total)}`}
+            {receipt.depositTiming === "WITH_FIRST_PAYMENT" && receipt.deposit > 0 ? ` + ${tr("التأمين", "security deposit")} ${formatSAR(receipt.deposit)}` : ""}.
             {(() => {
               const later = [
-                receipt.paymentPlan === "DEPOSIT" ? `باقي مبلغ الحجز ${formatSAR(receipt.total - (receipt.upfront ?? 0))}` : null,
-                receipt.depositTiming === "BEFORE_CHECKIN" && receipt.deposit > 0 ? `التأمين ${formatSAR(receipt.deposit)}` : null,
+                receipt.paymentPlan === "DEPOSIT" ? `${tr("باقي مبلغ الحجز", "the remaining booking amount of")} ${formatSAR(receipt.total - (receipt.upfront ?? 0))}` : null,
+                receipt.depositTiming === "BEFORE_CHECKIN" && receipt.deposit > 0 ? `${tr("التأمين", "the security deposit of")} ${formatSAR(receipt.deposit)}` : null,
               ].filter(Boolean);
-              return later.length ? ` ويُسدَّد ${later.join(" و")} قبل موعد الدخول بـ ${receipt.balanceDueHours ?? 24} ساعة.` : "";
+              return later.length ? (en ? `; ${later.join(" and ")} is due ${receipt.balanceDueHours ?? 24} hours before check-in.` : ` ويُسدَّد ${later.join(" و")} قبل موعد الدخول بـ ${receipt.balanceDueHours ?? 24} ساعة.`) : "";
             })()}
           </p>
-          <p className="mt-2 text-xs text-jood-ink/60">يصلك رمز الدخول بعد اكتمال سداد مبلغ الحجز والتأمين.</p>
+          <p className="mt-2 text-xs text-jood-ink/60">{tr("يصلك رمز الدخول بعد اكتمال سداد مبلغ الحجز والتأمين.", "You will receive the door code once the booking amount and security deposit are fully paid.")}</p>
         </div>
       )}
 
       {receipt.bank && (
         <div className="mt-6">
-          <h3 className="font-display text-lg font-semibold text-jood-green">بيانات التحويل البنكي</h3>
-          <p className="mt-1 text-sm text-jood-ink/70">حوّل العربون بعد استلام العقد، ويتأكد حجزك بعد وصوله.</p>
+          <h3 className="font-display text-lg font-semibold text-jood-green">{tr("بيانات التحويل البنكي", "Bank transfer details")}</h3>
+          <p className="mt-1 text-sm text-jood-ink/70">{tr("حوّل العربون بعد استلام العقد، ويتأكد حجزك بعد وصوله.", "Transfer the deposit after you receive the contract; your booking is confirmed once it arrives.")}</p>
           <dl className="mt-3 grid gap-2 text-sm">
-            {receipt.bank.bankName && <div className="flex justify-between gap-4"><dt>البنك</dt><dd>{receipt.bank.bankName}</dd></div>}
-            {receipt.bank.accountHolder && <div className="flex justify-between gap-4"><dt>اسم صاحب الحساب</dt><dd>{receipt.bank.accountHolder}</dd></div>}
+            {receipt.bank.bankName && <div className="flex justify-between gap-4"><dt>{tr("البنك", "Bank")}</dt><dd>{receipt.bank.bankName}</dd></div>}
+            {receipt.bank.accountHolder && <div className="flex justify-between gap-4"><dt>{tr("اسم صاحب الحساب", "Account holder")}</dt><dd>{receipt.bank.accountHolder}</dd></div>}
             {receipt.bank.iban && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <dt>رقم الآيبان</dt>
+                <dt>{tr("رقم الآيبان", "IBAN")}</dt>
                 <dd className="flex items-center gap-2">
                   <span dir="ltr" className="font-mono">{receipt.bank.iban}</span>
-                  <CopyButton value={receipt.bank.iban} label="نسخ الآيبان" />
+                  <CopyButton value={receipt.bank.iban} label={tr("نسخ الآيبان", "Copy IBAN")} />
                 </dd>
               </div>
             )}
@@ -485,7 +497,7 @@ function Receipt({ receipt, phone }: { receipt: BookingReceipt; phone: string })
           {receipt.bank.instructions && <p className="mt-3 whitespace-pre-line text-sm text-jood-ink/70">{receipt.bank.instructions}</p>}
         </div>
       )}
-      <p className="mt-6 text-xs text-jood-ink/60">احتفظ برقم الطلب للتواصل بخصوص حجزك.</p>
+      <p className="mt-6 text-xs text-jood-ink/60">{tr("احتفظ برقم الطلب للتواصل بخصوص حجزك.", "Keep the request number for any contact about your booking.")}</p>
     </section>
   );
 }
@@ -504,6 +516,7 @@ function PaymentChoice({
   depositTiming: DepositTiming;
   setDepositTiming: (t: DepositTiming) => void;
 }) {
+  const { tr, en } = useLang();
   const dp = quote.paymentOptions?.depositPlan ?? null;
   const hours = quote.paymentOptions?.balanceDueHours ?? 24;
   const chosen = plan === "DEPOSIT" && dp ? "DEPOSIT" : "FULL";
@@ -515,12 +528,12 @@ function PaymentChoice({
   return (
     <div className="mt-5 border-t border-jood-green/10 pt-4">
       <fieldset>
-        <legend className="text-sm font-medium">طريقة الدفع</legend>
+        <legend className="text-sm font-medium">{tr("طريقة الدفع", "Payment method")}</legend>
         <div className="mt-2 grid gap-2">
           <label className={`${option} ${chosen === "FULL" ? on : off}`}>
             <input type="radio" name="plan" className="mt-1 accent-jood-green" checked={chosen === "FULL"} onChange={() => setPlan("FULL")} />
             <span>
-              <span className="block font-medium">دفع كامل المبلغ مقدمًا</span>
+              <span className="block font-medium">{tr("دفع كامل المبلغ مقدمًا", "Pay the full amount up front")}</span>
               <span className="text-jood-ink/70">{formatSAR(quote.total)}</span>
             </span>
           </label>
@@ -528,9 +541,9 @@ function PaymentChoice({
             <label className={`${option} ${chosen === "DEPOSIT" ? on : off}`}>
               <input type="radio" name="plan" className="mt-1 accent-jood-green" checked={chosen === "DEPOSIT"} onChange={() => setPlan("DEPOSIT")} />
               <span>
-                <span className="block font-medium">عربون {dp.percent}% مقدمًا</span>
+                <span className="block font-medium">{en ? `${dp.percent}% deposit up front` : `عربون ${dp.percent}% مقدمًا`}</span>
                 <span className="text-jood-ink/70">
-                  {formatSAR(dp.upfront)} الآن، والباقي {formatSAR(quote.total - dp.upfront)} قبل الدخول بـ {hours} ساعة
+                  {en ? `${formatSAR(dp.upfront)} now, and the remaining ${formatSAR(quote.total - dp.upfront)} ${hours} hours before check-in` : `${formatSAR(dp.upfront)} الآن، والباقي ${formatSAR(quote.total - dp.upfront)} قبل الدخول بـ ${hours} ساعة`}
                 </span>
               </span>
             </label>
@@ -539,21 +552,21 @@ function PaymentChoice({
       </fieldset>
       {quote.deposit > 0 && (
         <fieldset className="mt-4">
-          <legend className="text-sm font-medium">التأمين ({formatSAR(quote.deposit)} — يُسترد بعد المغادرة)</legend>
+          <legend className="text-sm font-medium">{en ? `Security deposit (${formatSAR(quote.deposit)} — refunded after departure)` : `التأمين (${formatSAR(quote.deposit)} — يُسترد بعد المغادرة)`}</legend>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <label className={`${option} ${depositTiming === "WITH_FIRST_PAYMENT" ? on : off}`}>
               <input type="radio" name="depositTiming" className="mt-1 accent-jood-green" checked={depositTiming === "WITH_FIRST_PAYMENT"} onChange={() => setDepositTiming("WITH_FIRST_PAYMENT")} />
-              <span>مع {chosen === "DEPOSIT" ? "العربون" : "الدفعة المقدمة"}</span>
+              <span>{en ? `With the ${chosen === "DEPOSIT" ? "deposit" : "first payment"}` : `مع ${chosen === "DEPOSIT" ? "العربون" : "الدفعة المقدمة"}`}</span>
             </label>
             <label className={`${option} ${depositTiming === "BEFORE_CHECKIN" ? on : off}`}>
               <input type="radio" name="depositTiming" className="mt-1 accent-jood-green" checked={depositTiming === "BEFORE_CHECKIN"} onChange={() => setDepositTiming("BEFORE_CHECKIN")} />
-              <span>قبل الدخول بـ {hours} ساعة</span>
+              <span>{en ? `${hours} hours before check-in` : `قبل الدخول بـ ${hours} ساعة`}</span>
             </label>
           </div>
         </fieldset>
       )}
       <p className="mt-4 flex justify-between rounded-xl bg-jood-green px-4 py-3 text-jood-beige">
-        <span>المطلوب الآن لتأكيد الحجز</span>
+        <span>{tr("المطلوب الآن لتأكيد الحجز", "Due now to confirm the booking")}</span>
         <strong>{formatSAR(dueNow)}</strong>
       </p>
     </div>

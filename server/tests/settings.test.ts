@@ -32,8 +32,12 @@ describe("public site API", () => {
       .expect(200);
     const res = await request(app).get("/api/public/site");
     const body = JSON.stringify(res.body);
-    for (const secret of [IBAN, "4321", "wifi-secret", "bank", "guestPortal", "notifications", "contract"]) {
+    for (const secret of [IBAN, "4321", "wifi-secret"]) {
       expect(body).not.toContain(secret);
+    }
+    // Private settings never appear as keys (the English texts may use words like "bank" or "contract").
+    for (const key of ["bank", "guestPortal", "notifications", "contract", "templateEn", "entryCode"]) {
+      expect(body).not.toContain(`"${key}"`);
     }
   });
 

@@ -125,7 +125,7 @@ export function bookingsRouter(
       where: { id },
       include: {
         guest: true,
-        items: { include: { resource: { select: { id: true, name: true, kind: true } } }, orderBy: { date: "asc" } },
+        items: { include: { resource: { select: { id: true, name: true, nameEn: true, kind: true } } }, orderBy: { date: "asc" } },
         payments: { include: { verifiedBy: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
         confirmedBy: { select: { name: true } },
         // Never the token itself — only its status.
@@ -176,6 +176,7 @@ export function bookingsRouter(
         guestCount: z.number().int().min(1).max(500).nullable().optional(),
         adminNotes: z.string().trim().max(2000).nullable().optional(),
         channel: z.enum(["GATHERN", "MANUAL"]),
+        guestLanguage: z.enum(["AR", "EN"]).optional(),
         paymentPlan: z.enum(["FULL", "DEPOSIT"]).optional(),
         depositTiming: z.enum(["WITH_FIRST_PAYMENT", "BEFORE_CHECKIN"]).optional(),
         /** e.g. 0 when no security deposit is taken for a Gathern booking */
@@ -205,6 +206,7 @@ export function bookingsRouter(
         guestCount: input.guestCount ?? null,
         adminNotes: input.adminNotes ?? null,
         channel: input.channel,
+        guestLanguage: input.guestLanguage,
         paymentPlan: input.paymentPlan,
         depositTiming: input.depositTiming,
         securityDeposit: input.securityDeposit ?? null,
@@ -405,6 +407,7 @@ export function bookingsRouter(
         depositTiming: z.enum(["WITH_FIRST_PAYMENT", "BEFORE_CHECKIN"]).optional(),
         guestCount: z.number().int().min(1).max(500).nullable().optional(),
         adminNotes: z.string().trim().max(2000).nullable().optional(),
+        guestLanguage: z.enum(["AR", "EN"]).optional(),
       }),
       req.body,
     );

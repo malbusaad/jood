@@ -12,6 +12,7 @@ import TourismLicense from "../components/TourismLicense";
 import { useSiteContent } from "../hooks/useSiteContent";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { formatTimeAr } from "../lib/format";
+import { useLang } from "../lib/i18n";
 
 function MoreLink({ to, children }: { to: string; children: string }) {
   return (
@@ -20,7 +21,7 @@ function MoreLink({ to, children }: { to: string; children: string }) {
       className="group inline-flex items-center gap-2 text-jood-green underline decoration-jood-gold/60 underline-offset-8 transition hover:decoration-jood-gold"
     >
       {children}
-      <ArrowLeft aria-hidden className="size-4 transition group-hover:-translate-x-1" />
+      <ArrowLeft aria-hidden className="size-4 transition group-hover:-translate-x-1 ltr:rotate-180 ltr:group-hover:translate-x-1" />
     </Link>
   );
 }
@@ -28,11 +29,12 @@ function MoreLink({ to, children }: { to: string; children: string }) {
 export default function HomePage() {
   usePageTitle();
   const site = useSiteContent();
+  const { tr } = useLang();
 
   const facts = [
-    { Icon: MapPin, label: "الموقع", value: `${site.general.location.district}، ${site.general.location.city}` },
-    { Icon: Clock, label: "الدخول", value: formatTimeAr(site.stay.checkIn) },
-    { Icon: Moon, label: "الخروج", value: formatTimeAr(site.stay.checkOut) },
+    { Icon: MapPin, label: tr("الموقع", "Location"), value: `${site.general.location.district}${tr("، ", ", ")}${site.general.location.city}` },
+    { Icon: Clock, label: tr("الدخول", "Check-in"), value: formatTimeAr(site.stay.checkIn) },
+    { Icon: Moon, label: tr("الخروج", "Check-out"), value: formatTimeAr(site.stay.checkOut) },
   ];
 
   return (
@@ -48,7 +50,7 @@ export default function HomePage() {
               fetchPriority="high"
               className="absolute inset-0 -z-20 size-full object-cover"
             />
-            <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-l from-jood-green-950/90 via-jood-green-950/60 to-transparent" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-l ltr:bg-gradient-to-r from-jood-green-950/90 via-jood-green-950/60 to-transparent" />
           </>
         ) : (
           <>
@@ -75,13 +77,13 @@ export default function HomePage() {
                 to="/booking"
                 className="rounded-full bg-jood-gold px-8 py-3.5 font-medium text-jood-green-950 transition hover:bg-jood-gold-light"
               >
-                احجز الآن
+                {tr("احجز الآن", "Book now")}
               </Link>
               <Link
                 to="/amenities"
                 className="rounded-full border border-jood-gold/60 px-8 py-3.5 transition hover:bg-white/5"
               >
-                استكشف الاستراحة
+                {tr("استكشف الاستراحة", "Explore the rest house")}
               </Link>
             </div>
           </Reveal>
@@ -104,10 +106,10 @@ export default function HomePage() {
       {/* المرافق */}
       <section className="mx-auto max-w-6xl px-4 py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading eyebrow="المرافق" title="كل ما تحتاجه لجمعة مريحة">
-            جلسات داخلية وخارجية تتسع لمختلف المناسبات، مع مطبخ متكامل ومساحات للعب.
+          <SectionHeading eyebrow={tr("المرافق", "Amenities")} title={tr("كل ما تحتاجه لجمعة مريحة", "Everything you need for a relaxed gathering")}>
+            {tr("جلسات داخلية وخارجية تتسع لمختلف المناسبات، مع مطبخ متكامل ومساحات للعب.", "Indoor and outdoor seating for every kind of occasion, with a fully equipped kitchen and space to play.")}
           </SectionHeading>
-          <MoreLink to="/amenities">جميع المرافق</MoreLink>
+          <MoreLink to="/amenities">{tr("جميع المرافق", "All amenities")}</MoreLink>
         </div>
         <div className="mt-12">
           <AmenityGrid amenities={site.amenities.slice(0, 6)} />
@@ -118,29 +120,29 @@ export default function HomePage() {
       <section className="bg-white/50 py-24">
         <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-2">
           <div>
-            <SectionHeading eyebrow="الأسعار" title="أسعار واضحة">
-              أسعار حجز الاستراحة كاملة لليوم. يظهر لك السعر النهائي وتفاصيله قبل إرسال طلب الحجز.
+            <SectionHeading eyebrow={tr("الأسعار", "Prices")} title={tr("أسعار واضحة", "Clear prices")}>
+              {tr("أسعار حجز الاستراحة كاملة لليوم. يظهر لك السعر النهائي وتفاصيله قبل إرسال طلب الحجز.", "Daily prices for the entire rest house. You will see the final price and its breakdown before you send a booking request.")}
             </SectionHeading>
             <div className="mt-10">
               <PricingCards weekdayPrices={site.weekdayPrices} />
             </div>
             <div className="mt-8">
-              <MoreLink to="/booking">الأسعار والحجز</MoreLink>
+              <MoreLink to="/booking">{tr("الأسعار والحجز", "Prices & booking")}</MoreLink>
             </div>
           </div>
           {/* التقويم يظهر في صفحة الحجز فقط */}
           <div className="flex flex-col justify-center rounded-3xl bg-jood-green-950 p-8 text-jood-beige sm:p-10">
-            <p className="text-sm tracking-[0.2em] text-jood-gold">الإتاحة والحجز</p>
-            <h2 className="mt-3 text-3xl font-semibold">اختر اليوم المناسب لك</h2>
+            <p className="text-sm tracking-[0.2em] text-jood-gold">{tr("الإتاحة والحجز", "Availability & booking")}</p>
+            <h2 className="mt-3 text-3xl font-semibold">{tr("اختر اليوم المناسب لك", "Choose the day that suits you")}</h2>
             <p className="mt-4 leading-8 text-jood-beige/80">
-              اطّلع على الأيام المتاحة وسعر كل يوم، واختر الاستراحة كاملة أو جزءًا منها، من صفحة الحجز.
+              {tr("اطّلع على الأيام المتاحة وسعر كل يوم، واختر الاستراحة كاملة أو جزءًا منها، من صفحة الحجز.", "See the available days and the price of each one, and book the entire rest house or part of it, from the booking page.")}
             </p>
             <div className="mt-8">
               <Link
                 to="/booking"
                 className="inline-block rounded-full bg-jood-gold px-8 py-3.5 font-medium text-jood-green-950 transition hover:bg-jood-gold-light"
               >
-                احجز الآن
+                {tr("احجز الآن", "Book now")}
               </Link>
             </div>
           </div>
@@ -150,8 +152,8 @@ export default function HomePage() {
       {/* الصور */}
       <section className="mx-auto max-w-6xl px-4 py-24">
         <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHeading eyebrow="الصور والفيديو" title="لمحات من الاستراحة" />
-          <MoreLink to="/gallery">المعرض كاملًا</MoreLink>
+          <SectionHeading eyebrow={tr("الصور والفيديو", "Photos & video")} title={tr("لمحات من الاستراحة", "A glimpse of the rest house")} />
+          <MoreLink to="/gallery">{tr("المعرض كاملًا", "Full gallery")}</MoreLink>
         </div>
         {site.media.video && (
           <Reveal className="mt-12">
@@ -166,19 +168,19 @@ export default function HomePage() {
       {/* التواصل */}
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 lg:grid-cols-2">
         <div>
-          <SectionHeading eyebrow="تواصل معنا" title="يسعدنا استقبالكم" />
+          <SectionHeading eyebrow={tr("تواصل معنا", "Contact us")} title={tr("يسعدنا استقبالكم", "We look forward to welcoming you")} />
           <div className="mt-8">
             <ContactDetails site={site} />
           </div>
         </div>
         <div className="rounded-3xl bg-jood-green p-10 text-jood-beige">
-          <h3 className="font-display text-3xl font-semibold">جاهز لحجز يومك؟</h3>
-          <p className="mt-3 leading-8 text-jood-beige/75">اختر التاريخ والمرافق التي تناسبك وأرسل طلب الحجز.</p>
+          <h3 className="font-display text-3xl font-semibold">{tr("جاهز لحجز يومك؟", "Ready to book your day?")}</h3>
+          <p className="mt-3 leading-8 text-jood-beige/75">{tr("اختر التاريخ والمرافق التي تناسبك وأرسل طلب الحجز.", "Choose the date and the spaces that suit you, then send your booking request.")}</p>
           <Link
             to="/booking"
             className="mt-8 inline-block rounded-full bg-jood-gold px-8 py-3.5 font-medium text-jood-green-950 transition hover:bg-jood-gold-light"
           >
-            احجز الآن
+            {tr("احجز الآن", "Book now")}
           </Link>
         </div>
       </section>

@@ -12,6 +12,10 @@ interface Amenity {
   capacityText: string | null;
   capacityMax: number | null;
   note: string | null;
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  capacityTextEn?: string | null;
+  noteEn?: string | null;
   icon: string;
   category?: "FACILITY" | "SERVICE";
   sortOrder: number;
@@ -20,7 +24,7 @@ interface Amenity {
 }
 
 
-const empty = { slug: "", name: "", description: "", capacityText: "", note: "", icon: "outdoor", category: "FACILITY" as "FACILITY" | "SERVICE", sortOrder: 100, visible: true, available: true };
+const empty = { slug: "", name: "", description: "", capacityText: "", note: "", nameEn: "", descriptionEn: "", capacityTextEn: "", noteEn: "", icon: "outdoor", category: "FACILITY" as "FACILITY" | "SERVICE", sortOrder: 100, visible: true, available: true };
 
 export default function AmenitiesPage() {
   const user = useUser();
@@ -36,6 +40,10 @@ export default function AmenitiesPage() {
       description: editing.description || null,
       capacityText: editing.capacityText || null,
       note: editing.note || null,
+      nameEn: editing.nameEn.trim() || null,
+      descriptionEn: editing.descriptionEn.trim() || null,
+      capacityTextEn: editing.capacityTextEn.trim() || null,
+      noteEn: editing.noteEn.trim() || null,
       icon: editing.icon,
       category: editing.category,
       sortOrder: Number(editing.sortOrder),
@@ -107,6 +115,13 @@ export default function AmenitiesPage() {
             </Field>
             <Field label="ترتيب الظهور"><input type="number" value={editing.sortOrder} onChange={(e) => setEditing({ ...editing, sortOrder: Number(e.target.value) })} className={inputClass} /></Field>
             <Field label="الوصف (اختياري)" className="md:col-span-2"><textarea rows={2} value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} className={inputClass} /></Field>
+            <fieldset className="grid gap-3 rounded-xl border border-jood-green/10 p-3 md:col-span-2 md:grid-cols-3" dir="ltr">
+              <legend dir="rtl" className="px-1 text-sm text-jood-ink/70">بالإنجليزية (للموقع الإنجليزي — اختياري)</legend>
+              <Field label="الاسم"><input value={editing.nameEn} onChange={(e) => setEditing({ ...editing, nameEn: e.target.value })} className={inputClass} /></Field>
+              <Field label="السعة"><input value={editing.capacityTextEn} onChange={(e) => setEditing({ ...editing, capacityTextEn: e.target.value })} className={inputClass} /></Field>
+              <Field label="ملاحظة"><input value={editing.noteEn} onChange={(e) => setEditing({ ...editing, noteEn: e.target.value })} className={inputClass} /></Field>
+              <Field label="الوصف" className="md:col-span-3"><textarea rows={2} value={editing.descriptionEn} onChange={(e) => setEditing({ ...editing, descriptionEn: e.target.value })} className={inputClass} /></Field>
+            </fieldset>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.available} onChange={(e) => setEditing({ ...editing, available: e.target.checked })} className="size-4 accent-jood-green" /> متاح</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.visible} onChange={(e) => setEditing({ ...editing, visible: e.target.checked })} className="size-4 accent-jood-green" /> ظاهر في الموقع</label>
           </div>
@@ -138,7 +153,7 @@ export default function AmenitiesPage() {
                   <Button variant="ghost" aria-label={a.visible ? `إخفاء ${a.name}` : `إظهار ${a.name}`} onClick={() => toggle(a, "visible")}>
                     {a.visible ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
                   </Button>
-                  <Button variant="ghost" aria-label={`تعديل ${a.name}`} onClick={() => setEditing({ id: a.id, slug: a.slug, name: a.name, description: a.description ?? "", capacityText: a.capacityText ?? "", note: a.note ?? "", icon: a.icon, category: a.category ?? "FACILITY", sortOrder: a.sortOrder, visible: a.visible, available: a.available })}>
+                  <Button variant="ghost" aria-label={`تعديل ${a.name}`} onClick={() => setEditing({ id: a.id, slug: a.slug, name: a.name, description: a.description ?? "", capacityText: a.capacityText ?? "", note: a.note ?? "", nameEn: a.nameEn ?? "", descriptionEn: a.descriptionEn ?? "", capacityTextEn: a.capacityTextEn ?? "", noteEn: a.noteEn ?? "", icon: a.icon, category: a.category ?? "FACILITY", sortOrder: a.sortOrder, visible: a.visible, available: a.available })}>
                     <Pencil className="size-4" />
                   </Button>
                   {user.role === "OWNER" && (

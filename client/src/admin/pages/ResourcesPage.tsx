@@ -8,6 +8,8 @@ interface Resource {
   slug: string;
   name: string;
   description: string | null;
+  nameEn?: string | null;
+  descriptionEn?: string | null;
   kind: "FULL" | "PART";
   active: boolean;
   availableWeekdays?: number[];
@@ -18,7 +20,7 @@ interface Resource {
 interface Amenity { id: string; name: string }
 
 const DAYS = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-const emptyUnit = { name: "", description: "", active: true, amenityIds: [] as string[], price: "", days: [0, 1, 2, 3] };
+const emptyUnit = { name: "", description: "", nameEn: "", descriptionEn: "", active: true, amenityIds: [] as string[], price: "", days: [0, 1, 2, 3] };
 
 const unitPrice = (r: Resource) => r.pricingRules.find((p) => p.active && (p.kind ?? "WEEKDAY") === "WEEKDAY")?.price;
 const daysText = (days: number[] | undefined) =>
@@ -42,6 +44,8 @@ export default function ResourcesPage() {
       id: r.id,
       name: r.name,
       description: r.description ?? "",
+      nameEn: r.nameEn ?? "",
+      descriptionEn: r.descriptionEn ?? "",
       active: r.active,
       amenityIds: r.amenities.map((a) => a.amenity.id),
       price: unitPrice(r) ? String(Number(unitPrice(r))) : "",
@@ -55,6 +59,8 @@ export default function ResourcesPage() {
       ...(editing.id ? {} : { slug: `part-${Date.now().toString(36)}` }),
       name: editing.name,
       description: editing.description || null,
+      nameEn: editing.nameEn.trim() || null,
+      descriptionEn: editing.descriptionEn.trim() || null,
       active: editing.active,
       amenityIds: editing.amenityIds,
       allExcept: false,
@@ -122,6 +128,8 @@ export default function ResourcesPage() {
               <p className="mt-1 text-xs text-jood-ink/55">الأيام غير المختارة للحجز الكامل فقط.</p>
             </fieldset>
             <Field label="وصف قصير (اختياري)" className="md:col-span-2"><input value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} className={inputClass} /></Field>
+            <Field label="الاسم بالإنجليزية (اختياري)" hint="يظهر لمن يتصفح الموقع بالإنجليزية"><input dir="ltr" value={editing.nameEn} onChange={(e) => setEditing({ ...editing, nameEn: e.target.value })} className={inputClass} /></Field>
+            <Field label="الوصف بالإنجليزية (اختياري)"><input dir="ltr" value={editing.descriptionEn} onChange={(e) => setEditing({ ...editing, descriptionEn: e.target.value })} className={inputClass} /></Field>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} className="size-4 accent-jood-green" /> متاح للحجز</label>
           </div>
           <div className="mt-4 flex gap-2">

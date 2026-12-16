@@ -31,7 +31,7 @@ export default function NewBookingPage() {
   const navigate = useNavigate();
   const { data } = useApi<{ resources: (ResourceRef & { active: boolean })[] }>("/api/admin/resources");
   const m = useMutation();
-  const [f, setF] = useState({ channel: "GATHERN" as "GATHERN" | "MANUAL", startDate: "", endDate: "", resourceIds: [] as string[], name: "", nationalId: "", phone: "", guestCount: "", adminNotes: "", paymentPlan: "FULL" as "FULL" | "DEPOSIT", depositTiming: "WITH_FIRST_PAYMENT" as "WITH_FIRST_PAYMENT" | "BEFORE_CHECKIN", securityDeposit: "" });
+  const [f, setF] = useState({ channel: "GATHERN" as "GATHERN" | "MANUAL", guestLanguage: "AR" as "AR" | "EN", startDate: "", endDate: "", resourceIds: [] as string[], name: "", nationalId: "", phone: "", guestCount: "", adminNotes: "", paymentPlan: "FULL" as "FULL" | "DEPOSIT", depositTiming: "WITH_FIRST_PAYMENT" as "WITH_FIRST_PAYMENT" | "BEFORE_CHECKIN", securityDeposit: "" });
   const [disc, setDisc] = useState({ on: false, type: "FIXED" as DiscountType, value: "" });
   const [pay, setPay] = useState({ amount: "", method: "" as Method | "" });
   const [quote, setQuote] = useState<Q | null>(null);
@@ -92,6 +92,7 @@ export default function NewBookingPage() {
   async function submit() {
     const r = await m.run<{ id: string }>("/api/admin/bookings", "POST", {
       channel: f.channel,
+      guestLanguage: f.guestLanguage,
       startDate: firstDay,
       nights,
       dates: mode === "SEPARATE" ? days : null,
@@ -215,6 +216,12 @@ export default function NewBookingPage() {
             <select value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value as "GATHERN" | "MANUAL" })} className={inputClass}>
               <option value="GATHERN">جاذر إن</option>
               <option value="MANUAL">يدوي (هاتف أو مباشر)</option>
+            </select>
+          </Field>
+          <Field label="لغة الضيف" hint="رسائل واتساب والبوابة بها؛ العقد دائمًا بالعربية والإنجليزية">
+            <select value={f.guestLanguage} onChange={(e) => setF({ ...f, guestLanguage: e.target.value as "AR" | "EN" })} className={inputClass}>
+              <option value="AR">العربية</option>
+              <option value="EN">الإنجليزية (English)</option>
             </select>
           </Field>
           <Field label="ملاحظات (اختياري)" hint="مثل رقم الحجز في جاذر إن" className="md:col-span-2">

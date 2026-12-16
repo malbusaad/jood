@@ -74,6 +74,11 @@ model Amenity {
   capacityMax  Int?            @map("capacity_max")
   /// ملاحظة قصيرة مثل «متكامل» أو «العدد: 2»
   note         String?         @db.VarChar(120)
+  /// النصوص بالإنجليزية للموقع الإنجليزي (فارغة = يظهر النص العربي)
+  nameEn         String?       @map("name_en") @db.VarChar(120)
+  descriptionEn  String?       @map("description_en")
+  capacityTextEn String?       @map("capacity_text_en") @db.VarChar(80)
+  noteEn         String?       @map("note_en") @db.VarChar(120)
   icon         String          @default("outdoor") @db.VarChar(30)
   /// مرفق (مكان) أو خدمة — للعرض في قسمين بصفحة «المرافق والخدمات»
   category     AmenityCategory @default(FACILITY)
@@ -115,6 +120,9 @@ model BookingResource {
   allExcept   Boolean      @default(false) @map("all_except")
   /// للحجز الجزئي: أيام الأسبوع المتاح فيها (0 = الأحد). فارغة = كل الأيام. لا يُتاح أبدًا داخل المواسم والأسعار الخاصة
   availableWeekdays Int[]  @default([]) @map("available_weekdays")
+  /// الاسم والوصف بالإنجليزية للموقع الإنجليزي
+  nameEn        String?    @map("name_en") @db.VarChar(120)
+  descriptionEn String?    @map("description_en")
   sortOrder   Int          @default(0) @map("sort_order")
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
@@ -227,6 +235,11 @@ enum BookingStatus {
   COMPLETED // مكتمل (انتهت الإقامة)
 }
 
+enum GuestLanguage {
+  AR
+  EN
+}
+
 enum ManualDiscountType {
   FIXED // مبلغ ثابت بالريال
   PERCENT // نسبة مئوية
@@ -285,6 +298,8 @@ model Booking {
   /// السعر الأساسي = totalAmount + discountAmount، والسعر النهائي = totalAmount.
   manualDiscountType  ManualDiscountType? @map("manual_discount_type")
   manualDiscountValue Decimal?            @map("manual_discount_value") @db.Decimal(10, 2)
+  /// لغة الضيف: تُرسل بها الرسائل وتُفتح بها البوابة (العقد ثنائي اللغة دائمًا)
+  guestLanguage       GuestLanguage       @default(AR) @map("guest_language")
   confirmedAt         DateTime?           @map("confirmed_at")
   confirmedById       String?             @map("confirmed_by_id") @db.Uuid
   cancelledAt         DateTime?           @map("cancelled_at")
