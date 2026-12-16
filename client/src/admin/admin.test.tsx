@@ -188,13 +188,17 @@ describe("guest portal link (last step)", () => {
     // Not the current step yet (the contract is): open it from its title.
     fireEvent.click(await screen.findByRole("button", { name: "5. إرسال رابط البوابة" }));
     fireEvent.click(screen.getByRole("button", { name: "إنشاء رابط البوابة" }));
-    const send = await screen.findByRole("link", { name: /أرسل رابط البوابة عبر واتساب/ });
+    const send = await screen.findByRole("link", { name: "أرسل الرابط بالعربية" });
     const href = decodeURIComponent(send.getAttribute("href")!);
     expect(href).toMatch(/^https:\/\/wa\.me\/966501234567\?text=/);
     expect(href).toContain("أهلًا سارة، حياك الله في استراحة الجود");
     expect(href).toContain("رقم حجزك JD-000007");
     expect(href).toContain(url);
     expect(href).not.toContain("تأكيد");
+    // The same link can go in English to any guest, opening the portal in English.
+    const en = decodeURIComponent(screen.getByRole("link", { name: "أرسل الرابط بالإنجليزية" }).getAttribute("href")!);
+    expect(en).toContain("Hello سارة, welcome to Al Jood Rest House.");
+    expect(en).toContain(`${url}?lang=en`);
     expect(calls.some((c) => c.method === "POST" && c.path === "/api/admin/bookings/b1/guest-link")).toBe(true);
   });
 
@@ -1160,10 +1164,10 @@ describe("portal link survives the refresh after creating it", () => {
     }, OWNER);
     renderAt("/admin/bookings/b1");
     fireEvent.click(await screen.findByRole("button", { name: "إنشاء رابط البوابة" }));
-    const send = await screen.findByRole("link", { name: /أرسل رابط البوابة عبر واتساب/ });
+    const send = await screen.findByRole("link", { name: "أرسل الرابط بالعربية" });
     // Let the refresh land (the step turns done, nothing is current any more): the button must stay.
     await waitFor(() => expect(within(screen.getByRole("list", { name: "خطوات العقد والتواصل" })).getAllByRole("listitem")[4]!.querySelector("svg.text-emerald-600")).not.toBeNull());
-    expect(screen.getByRole("link", { name: /أرسل رابط البوابة عبر واتساب/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "أرسل الرابط بالعربية" })).toBeInTheDocument();
     expect(decodeURIComponent(send.getAttribute("href")!)).toContain(url);
   });
 });
