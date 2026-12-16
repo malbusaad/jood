@@ -7,34 +7,61 @@ import { Button, ErrorNote, Loading, useApi } from "../ui";
 /**
  * The contract document uses its own plain hex colours (see CONTRACT_CSS), not Tailwind colour
  * utilities: the PDF renderer (html2canvas) cannot parse the modern colour functions Tailwind 4 emits.
+ *
+ * Bilingual layout: each clause shows Arabic (right) and English (left) side by side, paragraph by
+ * paragraph, so the contract stays short; tables are bilingual, full width, and never split
+ * across pages.
  */
 const CONTRACT_CSS = `
-.jc { color: #1d2422; background: #ffffff; font-family: "IBM Plex Sans Arabic", sans-serif; font-size: 13px; line-height: 1.9; }
-.jc h1 { font-family: "El Messiri", serif; color: #183b32; font-size: 22px; font-weight: 600; text-align: center; margin: 0 0 16px; }
-.jc h2 { font-family: "El Messiri", serif; color: #183b32; font-size: 16px; font-weight: 600; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #c4a46b; }
-.jc p { margin: 6px 0; }
-.jc .list { margin: 6px 0; }
-.jc .li { display: flex; gap: 8px; margin: 3px 0; }
-.jc .n { flex: none; min-width: 18px; color: #183b32; font-weight: 500; }
-.jc table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 12.5px; }
-.jc th, .jc td { border: 1px solid #c9d1ce; padding: 6px 10px; text-align: start; vertical-align: top; }
-.jc th { background: #f5f0e6; font-weight: 500; }
-.jc .kv th { width: 33%; }
-.jc .foot { margin-top: 28px; padding-top: 10px; border-top: 1px solid #c9d1ce; text-align: center; font-size: 11px; color: #6b736f; }
+.jc { color: #1d2422; background: #ffffff; font-family: "IBM Plex Sans Arabic", sans-serif; font-size: 10.5px; line-height: 1.7; }
+.jc .band { position: relative; background: #183b32; color: #f3ead8; padding: 14px 18px 12px; border-bottom: 3px solid #c4a46b; }
+.jc .frame { position: absolute; left: 6px; right: 6px; top: 6px; bottom: 6px; border: 1px solid #6f6a4c; }
+.jc .band-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.jc .mark { text-align: center; flex: none; padding: 0 10px; }
+.jc .mark .ar { font-family: "El Messiri", serif; font-size: 24px; color: #c4a46b; line-height: 1.1; }
+.jc .mark .en { font-size: 7.5px; letter-spacing: .4em; color: #d9c69c; margin-top: 3px; }
+.jc .t-ar { font-family: "El Messiri", serif; font-size: 16px; font-weight: 600; text-align: right; flex: 1; }
+.jc .t-en { font-family: "El Messiri", serif; font-size: 14px; font-weight: 600; text-align: left; flex: 1; }
+.jc .sub { position: relative; display: flex; justify-content: space-between; margin-top: 7px; font-size: 9px; color: #d9c69c; }
+.jc .body { padding: 4px 2px 0; }
+.jc .sec { margin-top: 9px; }
+.jc .keep { padding-bottom: 72px; margin-bottom: -72px; }
+.jc .sh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 2px 0; border-bottom: 1px solid #c4a46b; margin-bottom: 4px; }
+.jc .sh .ar { font-family: "El Messiri", serif; font-size: 12.5px; font-weight: 600; color: #183b32; }
+.jc .sh .en { font-family: "El Messiri", serif; font-size: 11.5px; font-weight: 600; color: #183b32; }
+.jc .pair { display: flex; gap: 14px; }
+.jc .pair > div { flex: 1 1 0; min-width: 0; padding: 1px 0; }
+.jc .pair > .c-en { border-right: 1px solid #e4dccb; padding-right: 12px; font-size: 10px; line-height: 1.6; color: #2d3532; text-align: left; }
+.jc p { margin: 2px 0; }
+.jc .li { display: flex; gap: 6px; margin: 1px 0; }
+.jc .n { flex: none; min-width: 13px; color: #8a6d3b; font-weight: 600; }
+.jc table { width: 100%; border-collapse: collapse; margin: 6px 0 2px; font-size: 9.8px; line-height: 1.5; }
+.jc th, .jc td { border: 1px solid #ddd5c4; padding: 3px 7px; vertical-align: middle; }
+.jc .bt .l-ar { width: 25%; background: #f7f2e8; color: #183b32; font-weight: 500; text-align: right; }
+.jc .bt .l-en { width: 25%; background: #f7f2e8; color: #183b32; font-weight: 500; text-align: left; }
+.jc .bt .v { text-align: center; }
+.jc .ve { display: block; color: #6b736f; font-size: 9px; }
+.jc .bp thead th { background: #183b32; color: #f3ead8; font-weight: 500; text-align: center; border-color: #183b32; }
+.jc .bp thead th .ve { color: #d9c69c; font-weight: 400; font-size: 8.5px; }
+.jc .bp td { text-align: center; }
+.jc .bp .tot td { background: #f7f2e8; font-weight: 600; color: #183b32; }
+.jc .foot { margin-top: 14px; padding-top: 6px; border-top: 1px solid #c4a46b; display: flex; justify-content: space-between; gap: 12px; font-size: 8.5px; color: #6b736f; }
+/* Arabic-only layout (older contract data) */
+.jc h1 { font-family: "El Messiri", serif; color: #183b32; font-size: 20px; font-weight: 600; text-align: center; margin: 0 0 12px; }
+.jc h2 { font-family: "El Messiri", serif; color: #183b32; font-size: 14px; font-weight: 600; margin: 16px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #c4a46b; }
+.jc .kv th { width: 33%; background: #f7f2e8; font-weight: 500; text-align: start; }
 `;
 
-function Block({ block }: { block: ContractBlock }) {
+/** Text blocks. Markers are written as text: html2canvas places native list markers on the wrong side in RTL. */
+function Lines({ block }: { block: ContractBlock }) {
   switch (block.type) {
     case "title":
-      return <h1>{block.text}</h1>;
     case "heading":
-      return <h2>{block.text}</h2>;
     case "paragraph":
       return <p>{block.text}</p>;
-    // Markers are written as text: html2canvas places native list markers on the wrong side in RTL.
     case "ordered":
       return (
-        <div className="list" role="list">
+        <div role="list">
           {block.items.map((t, i) => (
             <div key={i} className="li" role="listitem"><span className="n">{block.start + i}.</span><span>{t}</span></div>
           ))}
@@ -42,12 +69,165 @@ function Block({ block }: { block: ContractBlock }) {
       );
     case "bullets":
       return (
-        <div className="list" role="list">
+        <div role="list">
           {block.items.map((t, i) => (
             <div key={i} className="li" role="listitem"><span className="n">•</span><span>{t}</span></div>
           ))}
         </div>
       );
+    default:
+      return null;
+  }
+}
+
+/** English text inside an Arabic cell. */
+function En({ children }: { children: React.ReactNode }) {
+  return <span className="ve" dir="ltr" lang="en">{children}</span>;
+}
+
+/** Bilingual tables: Arabic label | value (with its English form) | English label. */
+function BiTable({ block }: { block: ContractBlock }) {
+  if (block.type === "biTable") {
+    return (
+      <table className="bt">
+        <tbody>
+          {block.rows.map((r) => (
+            <tr key={r.ar}>
+              <th className="l-ar">{r.ar}</th>
+              <td className="v">
+                {r.value}
+                {r.valueEn && r.valueEn !== r.value && <En>{r.valueEn}</En>}
+              </td>
+              <th className="l-en" dir="ltr" lang="en">{r.en}</th>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  }
+  if (block.type === "biPrices") {
+    return (
+      <table className="bp">
+        <thead>
+          <tr>
+            <th>التاريخ<En>Date</En></th>
+            <th>البند<En>Item</En></th>
+            <th>الأيام<En>Days</En></th>
+            <th>سعر اليوم<En>Price per day</En></th>
+          </tr>
+        </thead>
+        <tbody>
+          {block.rows.map((r, i) => (
+            <tr key={i}>
+              <td>{r.dateAr}<En>{r.dateEn}</En></td>
+              <td>{r.item}{r.itemEn !== r.item && <En>{r.itemEn}</En>}</td>
+              <td>{r.days}</td>
+              <td>{r.price}</td>
+            </tr>
+          ))}
+          <tr className="tot">
+            <td colSpan={3}>مبلغ الحجز قبل الخصم<En>Booking amount before discount</En></td>
+            <td>{block.total}</td>
+          </tr>
+        </tbody>
+      </table>
+    );
+  }
+  return <Block block={block} />;
+}
+
+type Pair = readonly [ContractBlock[], ContractBlock[]];
+
+const isList = (b: ContractBlock): b is Extract<ContractBlock, { type: "ordered" | "bullets" }> => b.type === "ordered" || b.type === "bullets";
+
+/** One list item as its own block, keeping its number. */
+function item(b: Extract<ContractBlock, { type: "ordered" | "bullets" }>, i: number): ContractBlock {
+  return b.type === "ordered" ? { type: "ordered", start: b.start + i, items: [b.items[i]!] } : { type: "bullets", items: [b.items[i]!] };
+}
+
+/** A clause as single units: each paragraph, and each list item with its own number. */
+function units(blocks: ContractBlock[]): ContractBlock[] {
+  return blocks.flatMap((b) => (isList(b) ? b.items.map((_, i) => item(b, i)) : [b]));
+}
+
+/**
+ * Rows of the clause: when both languages have the same structure, each paragraph and each list item
+ * sits on its own row next to its translation, and a row moves to the next page whole, so no line is
+ * ever cut by a page break. Otherwise (the owner changed one text only) the two texts run as two columns.
+ */
+function pairRows(ar: ContractBlock[], en: ContractBlock[]): Pair[] {
+  const a = units(ar);
+  const e = units(en);
+  if (a.length !== e.length) return [[ar, en]];
+  return a.map((x, k) => [[x], [e[k]!]] as const);
+}
+
+function PairRow({ pair }: { pair: Pair }) {
+  return (
+    <div className="pair">
+      <div className="c-ar" dir="rtl">{pair[0].map((x, j) => <Lines key={j} block={x} />)}</div>
+      <div className="c-en" dir="ltr" lang="en">{pair[1].map((x, j) => <Lines key={j} block={x} />)}</div>
+    </div>
+  );
+}
+
+function Bilingual({ c }: { c: Contract }) {
+  const b = c.bilingual!;
+  return (
+    <>
+      <div className="band">
+        <div className="frame" />
+        <div className="band-row">
+          <div className="t-ar" dir="rtl">{b.titleAr}</div>
+          <div className="mark">
+            <div className="ar">الجود</div>
+            <div className="en">AL JOOD</div>
+          </div>
+          <div className="t-en" dir="ltr" lang="en">{b.titleEn}</div>
+        </div>
+        <div className="sub">
+          <span dir="rtl">العزيزية، الخبر — المملكة العربية السعودية</span>
+          <span dir="ltr" lang="en">Al Aziziyah, Al Khobar — Saudi Arabia</span>
+        </div>
+      </div>
+      <div className="body">
+        {b.sections.map((sec, i) => {
+          const headAr = sec.ar[0]?.type === "heading" ? sec.ar[0].text : null;
+          const headEn = sec.en[0]?.type === "heading" ? sec.en[0].text : null;
+          const ar = headAr ? sec.ar.slice(1) : sec.ar;
+          const en = headEn ? sec.en.slice(1) : sec.en;
+          const rows = pairRows(ar, en);
+          return (
+            <div key={i} className="sec">
+              {(headAr || headEn) && (
+                // The box reaches a few lines below the heading, so a heading never ends a page on its own.
+                <div className="keep">
+                  <div className="sh">
+                    <span className="ar" dir="rtl">{headAr}</span>
+                    <span className="en" dir="ltr" lang="en">{headEn}</span>
+                  </div>
+                </div>
+              )}
+              {rows.map((r, k) => <PairRow key={k} pair={r} />)}
+              {sec.tables.map((t, k) => <BiTable key={`t${k}`} block={t} />)}
+            </div>
+          );
+        })}
+        <div className="foot">
+          <span dir="rtl">استراحة الجود — رقم الحجز {c.reference} · النص العربي هو المعتمد</span>
+          <span dir="ltr" lang="en">Al Jood Rest House — {c.reference} · The Arabic text prevails</span>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Block({ block }: { block: ContractBlock }) {
+  switch (block.type) {
+    case "title":
+      return <h1>{block.text}</h1>;
+    case "heading":
+      return <h2>{block.text}</h2>;
     case "table":
       return (
         <table className="kv">
@@ -69,7 +249,21 @@ function Block({ block }: { block: ContractBlock }) {
           </tbody>
         </table>
       );
+    case "biTable":
+    case "biPrices":
+      return <BiTable block={block} />;
+    default:
+      return <Lines block={block} />;
   }
+}
+
+/** The parts of jsPDF used to number the pages. */
+interface PdfPages {
+  internal: { getNumberOfPages(): number; pageSize: { getWidth(): number; getHeight(): number } };
+  setPage(n: number): void;
+  setFontSize(n: number): void;
+  setTextColor(r: number, g: number, b: number): void;
+  text(t: string, x: number, y: number, o?: object): void;
 }
 
 /** The filled contract as a printable A4 page, with PDF download and (on phones) sharing to WhatsApp. */
@@ -84,19 +278,31 @@ export default function ContractPage() {
     // Rendered by the browser, so Arabic letters join and lines run right-to-left correctly.
     const { default: html2pdf } = await import("html2pdf.js");
     const worker = html2pdf();
-    type Options = Parameters<typeof worker.set>[0] & { pagebreak?: { mode?: string[]; avoid?: string[] } };
-    const options: Options = {
-      margin: [12, 12, 14, 12],
-      image: { type: "jpeg", quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-      // Supported at runtime (keeps table rows and list items from splitting across pages); missing from the bundled types.
-      pagebreak: { mode: ["css", "legacy"], avoid: ["tr", ".li", "h2"] },
+    type Options = Omit<Parameters<typeof worker.set>[0], "jsPDF"> & {
+      jsPDF?: { unit?: string; format?: string; orientation?: "portrait" | "landscape"; compress?: boolean };
+      pagebreak?: { mode?: string[]; avoid?: string[] };
     };
-    return worker
-      .set(options)
-      .from(pageRef.current!)
-      .outputPdf("blob");
+    const options: Options = {
+      margin: [8, 8, 11, 8],
+      // A light file that is quick to send on WhatsApp and still sharp when printed.
+      image: { type: "jpeg", quality: 0.78 },
+      html2canvas: { scale: 1.7, useCORS: true, backgroundColor: "#ffffff" },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
+      // Supported at runtime (keeps tables, rows and list items whole); missing from the bundled types.
+      pagebreak: { mode: ["css", "legacy"], avoid: ["table", "tr", ".pair", ".keep", ".li", "p", "h2"] },
+    };
+    const ref = c?.reference ?? "";
+    // Page numbers in the bottom margin: «JD-000007 · 1 / 3».
+    const job = worker.set(options as Parameters<typeof worker.set>[0]).from(pageRef.current!).toPdf();
+    const pdf = (await job.get("pdf")) as PdfPages;
+    const n = pdf.internal.getNumberOfPages();
+    for (let i = 1; i <= n; i++) {
+      pdf.setPage(i);
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(140, 120, 80);
+      pdf.text(`${ref}  ·  ${i} / ${n}`, pdf.internal.pageSize.getWidth() / 2, pdf.internal.pageSize.getHeight() - 5, { align: "center" });
+    }
+    return job.outputPdf("blob");
   }
 
   const fileName = c ? `Jood-contract-${c.reference}.pdf` : "Jood-contract.pdf";
@@ -170,9 +376,15 @@ export default function ContractPage() {
 
       <div className="mx-auto mt-4 max-w-[210mm] bg-white shadow-lg print:mt-0 print:shadow-none">
         <style>{CONTRACT_CSS}</style>
-        <div ref={pageRef} dir="rtl" lang="ar" className="jc" style={{ padding: "12mm 14mm" }}>
-          {c.blocks.map((b, i) => <Block key={i} block={b} />)}
-          <p className="foot">استراحة الجود — العزيزية، الخبر · رقم الحجز {c.reference}</p>
+        <div ref={pageRef} dir="rtl" lang="ar" className="jc" style={{ padding: c.bilingual ? "6mm 7mm" : "12mm 14mm" }}>
+          {c.bilingual ? (
+            <Bilingual c={c} />
+          ) : (
+            <>
+              {c.blocks.map((b, i) => <Block key={i} block={b} />)}
+              <p className="foot">استراحة الجود — العزيزية، الخبر · رقم الحجز {c.reference}</p>
+            </>
+          )}
         </div>
       </div>
     </div>

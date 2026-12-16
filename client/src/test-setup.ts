@@ -8,4 +8,9 @@ configure({ asyncUtilTimeout: 10_000 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  try {
+    localStorage.clear();
+  } catch {
+    /* no storage */
+  }
 });

@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import Layout from "./components/Layout";
 import SiteGate from "./components/SiteGate";
 import HomePage from "./pages/HomePage";
+import { LangProvider } from "./lib/i18n";
 
 // الصفحات غير الرئيسية تُحمَّل عند الحاجة لتسريع فتح الصفحة الرئيسية.
 const AmenitiesPage = lazy(() => import("./pages/AmenitiesPage"));
@@ -32,15 +33,18 @@ export default function App() {
         path="g/:token"
         element={
           <Suspense fallback={<div className="min-h-dvh bg-jood-green-950" aria-busy="true" />}>
+            {/* The portal picks its language from the booking (see GuestPortalPage). */}
             <GuestPortalPage />
           </Suspense>
         }
       />
       <Route
         element={
-          <SiteGate>
-            <Layout />
-          </SiteGate>
+          <LangProvider>
+            <SiteGate>
+              <Layout />
+            </SiteGate>
+          </LangProvider>
         }
       >
         <Route index element={<HomePage />} />

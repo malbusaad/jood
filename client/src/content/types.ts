@@ -10,6 +10,10 @@ export interface Amenity {
   /** نص السعة كما اعتمده المالك، مثل «12 إلى 15 شخصًا» */
   capacityText: string | null;
   note: string | null;
+  nameEn?: string | null;
+  descriptionEn?: string | null;
+  capacityTextEn?: string | null;
+  noteEn?: string | null;
   icon: AmenityIconName;
   /** مرفق أو خدمة */
   category?: "FACILITY" | "SERVICE";
@@ -50,9 +54,21 @@ export interface SiteContent {
   };
   tourismLicense: { enabled: boolean; licenseNumber: string | null; text: string; logoUrl: string | null };
   amenities: Amenity[];
+  /** English versions of the owner's texts (settings «المحتوى بالإنجليزية»). */
+  contentEn?: ContentEn;
   /** السعر الأساسي للاستراحة كاملة: 0 = الأحد ... 6 = السبت (null = لا يوجد سعر معتمد) */
   weekdayPrices: (number | null)[];
   media: { logoUrl: string | null; iconUrl?: string | null; heroImageUrl: string | null; videoUrl: string | null; video?: { kind: "iframe" | "file"; src: string } | null; gallery: GalleryImage[] };
+}
+
+export interface ContentEn {
+  general: SiteContent["general"];
+  houseRules: string[];
+  faqs: Faq[];
+  cancellationPolicy: string | null;
+  gathernNotice: string;
+  tourismLicenseText: string;
+  ticker: Record<string, string>;
 }
 
 export interface CalendarDay {
@@ -64,9 +80,12 @@ export interface CalendarDay {
 export interface BookingOption {
   id: string;
   name: string;
+  nameEn?: string | null;
   kind: "FULL" | "PART";
   description: string | null;
+  descriptionEn?: string | null;
   amenities: string[];
+  amenitiesEn?: string[];
   available: boolean;
   total: number | null;
   reason: string | null;

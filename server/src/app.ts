@@ -12,6 +12,7 @@ import { publicRouter } from "./routes/public.js";
 import { adminRouter } from "./routes/admin/index.js";
 import { guestRouter } from "./routes/guest.js";
 import { loadSession, requireSameOrigin } from "./auth/session.js";
+import { localizeError } from "./lib/errorsEn.js";
 import { HttpError } from "./lib/http.js";
 import type { WhatsAppConfig, WhatsAppSender, WhatsAppTemplateSender } from "./services/notifications.js";
 import type { LockClient } from "./services/ttlock.js";
@@ -225,21 +226,26 @@ export function createApp({
     });
   }
 
-  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
+    // The English site asks for English messages (X-Lang: en); the owner's pages stay Arabic.
+    const t = (m: string) => localizeError(req, m);
     if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.message, details: err.details });
+      const details = Array.isArray(err.details)
+        ? err.details.map((d) => (d && typeof d === "object" && "message" in d ? { ...d, message: t(String(d.message)) } : d))
+        : err.details;
+      res.status(err.status).json({ error: t(err.message), details });
       return;
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      if (err.code === "P2025") return void res.status(404).json({ error: "العنصر غير موجود" });
-      if (err.code === "P2002") return void res.status(409).json({ error: "القيمة مستخدمة مسبقًا" });
-      if (err.code === "P2003") return void res.status(409).json({ error: "العنصر مرتبط ببيانات أخرى" });
+      if (err.code === "P2025") return void res.status(404).json({ error: t("العنصر غير موجود") });
+      if (err.code === "P2002") return void res.status(409).json({ error: t("القيمة مستخدمة مسبقًا") });
+      if (err.code === "P2003") return void res.status(409).json({ error: t("العنصر مرتبط ببيانات أخرى") });
     }
-    if (err?.type === "entity.parse.failed") return void res.status(400).json({ error: "صيغة JSON غير صحيحة" });
-    if (err?.type === "entity.too.large") return void res.status(413).json({ error: "حجم الطلب كبير" });
+    if (err?.type === "entity.parse.failed") return void res.status(400).json({ error: t("صيغة JSON غير صحيحة") });
+    if (err?.type === "entity.too.large") return void res.status(413).json({ error: t("حجم الطلب كبير") });
     // Log the message only — request bodies may contain passwords or guest data.
     console.error("[error]", err instanceof Error ? `${err.name}: ${err.message}` : "unknown error");
-    res.status(500).json({ error: "حدث خطأ غير متوقع" });
+    res.status(500).json({ error: t("حدث خطأ غير متوقع") });
   };
   app.use(errorHandler);
 

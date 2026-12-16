@@ -43,7 +43,7 @@ export function guestRouter(db: PrismaClient, opts: { secretBox: SecretBox }) {
           include: {
             payments: { select: { purpose: true, kind: true, status: true, amount: true } },
             guest: { select: { name: true } },
-            items: { select: { resource: { select: { id: true, name: true } } } },
+            items: { select: { resource: { select: { id: true, name: true, nameEn: true, kind: true } } } },
           },
         },
       },
@@ -55,7 +55,7 @@ export function guestRouter(db: PrismaClient, opts: { secretBox: SecretBox }) {
     }
     await db.guestAccessToken.update({ where: { id: access.id }, data: { lastUsedAt: new Date() } });
 
-    const s = await getSettings(db, ["general", "stay", "houseRules", "contact", "guestPortal", "bookingPolicy"]);
+    const s = await getSettings(db, ["general", "stay", "houseRules", "contact", "guestPortal", "bookingPolicy", "contentEn"]);
     const start = toIsoDate(b.startDate);
     // Entry codes are released only when the whole booking amount and the deposit are verified.
     const pay = paymentSummary(b, { checkIn: s.stay.checkIn, balanceDueHours: s.bookingPolicy.balanceDueHours });
@@ -75,6 +75,15 @@ export function guestRouter(db: PrismaClient, opts: { secretBox: SecretBox }) {
       items: [...new Map(b.items.map((i) => [i.resource.id, i.resource.name])).values()],
       houseRules: s.houseRules,
       departureInstructions: s.guestPortal.departureInstructions,
+      // The portal opens in the guest's language; both are sent so the guest can switch.
+      language: b.guestLanguage === "EN" ? "en" : "ar",
+      en: {
+        siteName: s.contentEn.general.name,
+        items: [...new Map(b.items.map((i) => [i.resource.id, i.resource.nameEn ?? (i.resource.kind === "FULL" ? "Entire rest house" : i.resource.name)])).values()],
+        houseRules: s.contentEn.houseRules.length ? s.contentEn.houseRules : s.houseRules,
+        departureInstructions: s.guestPortal.departureInstructionsEn.length ? s.guestPortal.departureInstructionsEn : s.guestPortal.departureInstructions,
+        location: s.contentEn.general.location,
+      },
       contact: s.contact,
       location: s.general.location,
       codes: showCodes

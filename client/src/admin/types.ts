@@ -22,6 +22,7 @@ export type PaymentPurpose = "BOOKING" | "SECURITY_DEPOSIT";
 export interface ResourceRef {
   id: string;
   name: string;
+  nameEn?: string | null;
   kind: "FULL" | "PART";
 }
 
@@ -67,6 +68,8 @@ export interface BookingDetail {
   status: BookingStatus;
   statusLabel: string;
   channel: Channel;
+  /** The guest's language: WhatsApp messages and the portal follow it; the contract is bilingual. */
+  guestLanguage?: "AR" | "EN";
   startDate: string;
   endDate: string;
   totalAmount: string;
@@ -136,13 +139,23 @@ export type ContractBlock =
   | { type: "ordered"; start: number; items: string[] }
   | { type: "bullets"; items: string[] }
   | { type: "table"; rows: [string, string][] }
-  | { type: "prices"; rows: { date: string; item: string; price: string }[]; total: string };
+  | { type: "prices"; rows: { date: string; item: string; price: string }[]; total: string }
+  | { type: "biTable"; rows: { ar: string; en: string; value: string; valueEn?: string }[] }
+  | { type: "biPrices"; rows: { dateAr: string; dateEn: string; item: string; itemEn: string; days: number; price: string }[]; total: string };
+
+/** One clause in Arabic and English side by side; its tables follow, full width. */
+export interface BilingualSection {
+  ar: ContractBlock[];
+  en: ContractBlock[];
+  tables: ContractBlock[];
+}
 
 export interface Contract {
   reference: string;
   guestName: string;
   guestPhone: string;
   blocks: ContractBlock[];
+  bilingual?: { titleAr: string; titleEn: string; sections: BilingualSection[] };
   warnings: string[];
 }
 

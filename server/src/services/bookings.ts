@@ -170,6 +170,8 @@ export interface NewBooking extends Selection {
   manualDiscount?: { type: "FIXED" | "PERCENT" | "FINAL_PRICE"; value: number } | null;
   /** «حجز يدوي» only: booking money already received, recorded as a verified payment in the same transaction. */
   initialPayment?: { amount: number; method: PaymentMethod } | null;
+  /** The guest's language: WhatsApp messages and the portal follow it. */
+  guestLanguage?: "AR" | "EN";
   /** «حجز يدوي» for a returning customer: link to this existing record instead of matching by phone. */
   guestId?: string | null;
   guestCount?: number | null;
@@ -272,6 +274,7 @@ export async function createBooking(
           depositTiming: input.depositTiming ?? "WITH_FIRST_PAYMENT",
           priceBreakdown: ev.quote.lines as unknown as Prisma.InputJsonValue,
           guestCount: input.guestCount ?? null,
+          guestLanguage: input.guestLanguage ?? "AR",
           guestNotes: input.guestNotes ?? null,
           adminNotes: input.adminNotes ?? null,
         },
@@ -400,6 +403,7 @@ export interface BookingEdit {
   depositTiming?: DepositTiming;
   guestCount?: number | null;
   adminNotes?: string | null;
+  guestLanguage?: "AR" | "EN";
 }
 
 /**
@@ -467,6 +471,7 @@ export async function editBooking(db: PrismaClient, req: Request, id: string, in
       if (input.securityDeposit !== undefined) data.depositAmount = input.securityDeposit;
       if (input.guestCount !== undefined) data.guestCount = input.guestCount;
       if (input.adminNotes !== undefined) data.adminNotes = input.adminNotes;
+      if (input.guestLanguage) data.guestLanguage = input.guestLanguage;
 
       const updated = await tx.booking.update({ where: { id }, data });
       await audit(tx, req, {

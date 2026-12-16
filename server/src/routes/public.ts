@@ -5,6 +5,7 @@ import type { PrismaClient } from "@prisma/client";
 import { fullNameSchema, getSetting, getSettings, nationalIdSchema, phoneSchema, publicSettingKeys, videoEmbed } from "../settings/registry.js";
 import type { SecretBox } from "../lib/secretBox.js";
 import { addDays, eachDate, isoDate, todayInRiyadh } from "../lib/dates.js";
+import { localizeError } from "../lib/errorsEn.js";
 import { HttpError, parse } from "../lib/http.js";
 import { resolveRule } from "../services/pricing.js";
 import { blockedResources } from "../services/conflicts.js";
@@ -39,6 +40,8 @@ const bookingSchema = selectionSchema.extend({
   discountCode: z.union([z.literal(""), discountCodeSchema]).nullable().optional(),
   paymentPlan: z.enum(["FULL", "DEPOSIT"]).default("FULL"),
   depositTiming: z.enum(["WITH_FIRST_PAYMENT", "BEFORE_CHECKIN"]).default("WITH_FIRST_PAYMENT"),
+  /** The language the guest used on the site: messages and the portal follow it. */
+  language: z.enum(["ar", "en"]).default("ar"),
 });
 
 /** Public catalog API. Returns only public settings — never bank details, codes or guest data. */
@@ -54,7 +57,7 @@ export function publicRouter(
       db.amenity.findMany({
         where: { visible: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        select: { id: true, slug: true, name: true, description: true, capacityText: true, note: true, icon: true, category: true, available: true },
+        select: { id: true, slug: true, name: true, description: true, capacityText: true, note: true, nameEn: true, descriptionEn: true, capacityTextEn: true, noteEn: true, icon: true, category: true, available: true },
       }),
       db.bookingResource.findFirst({
         where: { kind: "FULL", active: true },
@@ -167,17 +170,17 @@ export function publicRouter(
     await expireStaleBookings(db);
     const resources = await db.bookingResource.findMany({
       where: { active: true },
-      include: { amenities: { include: { amenity: { select: { name: true } } } } },
+      include: { amenities: { include: { amenity: { select: { name: true, nameEn: true } } } } },
       orderBy: [{ kind: "asc" }, { sortOrder: "asc" }],
     });
     const options = await Promise.all(
       resources.map(async (r) => {
         try {
           const ev = await evaluateSelection(db, { resourceIds: [r.id], startDate, nights }, { channel: "WEBSITE" });
-          return { id: r.id, name: r.name, kind: r.kind, description: r.description, amenities: r.amenities.map((a) => a.amenity.name), available: true, total: Number(ev.quote.total), reason: null };
+          return { id: r.id, name: r.name, nameEn: r.nameEn ?? (r.kind === "FULL" ? "Entire rest house" : null), kind: r.kind, description: r.description, descriptionEn: r.descriptionEn, amenities: r.amenities.map((a) => a.amenity.name), amenitiesEn: r.amenities.map((a) => a.amenity.nameEn ?? a.amenity.name), available: true, total: Number(ev.quote.total), reason: null };
         } catch (err) {
           if (!(err instanceof HttpError)) throw err;
-          return { id: r.id, name: r.name, kind: r.kind, description: r.description, amenities: r.amenities.map((a) => a.amenity.name), available: false, total: null, reason: err.message };
+          return { id: r.id, name: r.name, nameEn: r.nameEn ?? (r.kind === "FULL" ? "Entire rest house" : null), kind: r.kind, description: r.description, descriptionEn: r.descriptionEn, amenities: r.amenities.map((a) => a.amenity.name), amenitiesEn: r.amenities.map((a) => a.amenity.nameEn ?? a.amenity.name), available: false, total: null, reason: localizeError(req, err.message) };
         }
       }),
     );
@@ -218,7 +221,7 @@ export function publicRouter(
           discount = { code: d.code, amount: Number(d.amount) };
         } catch (err) {
           if (!(err instanceof HttpError)) throw err;
-          discountError = err.message;
+          discountError = localizeError(req, err.message);
         }
       }
       const total = discount ? subtotal - discount.amount : subtotal;
@@ -240,7 +243,7 @@ export function publicRouter(
         paymentOptions: { depositPlan, balanceDueHours: policy.balanceDueHours },
       });
     } catch (err) {
-      if (err instanceof HttpError && err.status < 500) return void res.json({ available: false, reason: err.message });
+      if (err instanceof HttpError && err.status < 500) return void res.json({ available: false, reason: localizeError(req, err.message) });
       throw err;
     }
   });
@@ -266,6 +269,7 @@ export function publicRouter(
         guestCount: input.guestCount ?? null,
         guestNotes: input.notes ?? null,
         channel: "WEBSITE",
+        guestLanguage: input.language === "en" ? "EN" : "AR",
         discountCode: input.discountCode || null,
         paymentPlan: input.paymentPlan,
         depositTiming: input.depositTiming,

@@ -9,6 +9,9 @@ const partFields = {
   slug: z.string().regex(/^[a-z0-9-]{2,60}$/, "المعرّف بالإنجليزية الصغيرة والأرقام والشرطة فقط"),
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).nullable(),
+  /** English name and description for the English site (Arabic is shown when empty). */
+  nameEn: z.string().trim().max(120).nullable(),
+  descriptionEn: z.string().trim().max(2000).nullable(),
   active: z.boolean(),
   sortOrder: z.number().int().min(0).max(10000),
   /** المرافق التي يشملها الجزء (المرافق التي لا تنفصل تُجمع في جزء واحد) — أو المستثناة في «الكل ما عدا» */
@@ -23,6 +26,8 @@ const partFields = {
 const partInput = z.object({
   ...partFields,
   description: partFields.description.default(null),
+  nameEn: partFields.nameEn.default(null),
+  descriptionEn: partFields.descriptionEn.default(null),
   active: partFields.active.default(true),
   sortOrder: partFields.sortOrder.default(0),
   allExcept: partFields.allExcept.default(false),

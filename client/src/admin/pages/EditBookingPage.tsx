@@ -43,6 +43,7 @@ function EditForm({ b }: { b: BookingDetail }) {
     depositTiming: (b.payment?.depositTiming ?? "WITH_FIRST_PAYMENT") as "WITH_FIRST_PAYMENT" | "BEFORE_CHECKIN",
     guestCount: b.guestCount ? String(b.guestCount) : "",
     adminNotes: b.adminNotes ?? "",
+    guestLanguage: (b.guestLanguage ?? "AR") as "AR" | "EN",
   });
   const [quote, setQuote] = useState<Q | null>(null);
 
@@ -91,6 +92,7 @@ function EditForm({ b }: { b: BookingDetail }) {
       depositTiming: f.depositTiming,
       guestCount: f.guestCount ? Number(f.guestCount) : null,
       adminNotes: f.adminNotes.trim() || null,
+      guestLanguage: f.guestLanguage,
     };
     if (stayChanged) Object.assign(body, { dates: days, resourceIds });
     if (discountOk && discountOk.amount > 0) body.manualDiscount = { type: disc.type, value: Number(disc.value) };
@@ -191,6 +193,12 @@ function EditForm({ b }: { b: BookingDetail }) {
             <select value={f.depositTiming} onChange={(e) => setF({ ...f, depositTiming: e.target.value as typeof f.depositTiming })} className={inputClass}>
               <option value="WITH_FIRST_PAYMENT">مع الدفعة الأولى</option>
               <option value="BEFORE_CHECKIN">قبل الدخول</option>
+            </select>
+          </Field>
+          <Field label="لغة الضيف" hint="رسائل واتساب والبوابة بها؛ العقد دائمًا بالعربية والإنجليزية">
+            <select value={f.guestLanguage} onChange={(e) => setF({ ...f, guestLanguage: e.target.value as "AR" | "EN" })} className={inputClass}>
+              <option value="AR">العربية</option>
+              <option value="EN">الإنجليزية (English)</option>
             </select>
           </Field>
           <Field label="عدد الضيوف (اختياري)">

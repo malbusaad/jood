@@ -1,9 +1,10 @@
+import { currentLang } from "../lib/i18n";
 import { ImageIcon } from "lucide-react";
 import Pattern from "./Pattern";
 
 /** مكان صورة لم تُرفع بعد. لا نعرض صورًا لا تخص الاستراحة. */
 export default function MediaPlaceholder({
-  label = "صورة الاستراحة قريبًا",
+  label = currentLang() === "en" ? "Photo coming soon" : "صورة الاستراحة قريبًا",
   className = "",
 }: {
   label?: string;

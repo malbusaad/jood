@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { SiteContent } from "../content/types";
+import { useLang } from "../lib/i18n";
 
 /**
  * Slim moving news bar above the header. Phrases, order, speed and direction come from the admin
@@ -7,6 +8,7 @@ import type { SiteContent } from "../content/types";
  * it never moves for visitors who ask for reduced motion.
  */
 export default function NewsTicker({ ticker }: { ticker: SiteContent["ticker"] }) {
+  const { tr } = useLang();
   const items = ticker.enabled ? ticker.items.filter((i) => i.active) : [];
   const [index, setIndex] = useState(0);
 
@@ -30,7 +32,7 @@ export default function NewsTicker({ ticker }: { ticker: SiteContent["ticker"] }
   const strip = (hidden: boolean) => (
     <ul aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
       {run.map((item, i) => (
-        <li key={`${item.id}-${i}`} dir="rtl" className="flex items-center whitespace-nowrap">
+        <li key={`${item.id}-${i}`} dir={tr("rtl", "ltr")} className="flex items-center whitespace-nowrap">
           <span className="px-6">{item.text}</span>
           <span aria-hidden className="text-jood-gold/70">✦</span>
         </li>
@@ -40,7 +42,7 @@ export default function NewsTicker({ ticker }: { ticker: SiteContent["ticker"] }
 
   return (
     <section
-      aria-label="أخبار الاستراحة"
+      aria-label={tr("أخبار الاستراحة", "Rest house news")}
       data-mobile={ticker.mobile}
       className="jood-ticker relative overflow-hidden border-b border-jood-gold/20 bg-jood-green text-sm text-jood-beige"
     >

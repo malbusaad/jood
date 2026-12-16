@@ -1,13 +1,15 @@
 import { Play } from "lucide-react";
 import Pattern from "./Pattern";
+import { useLang } from "../lib/i18n";
 
 export default function VideoBlock({ url, poster, video }: { url: string | null; poster?: string | null; video?: { kind: "iframe" | "file"; src: string } | null }) {
+  const { tr } = useLang();
   if (video?.kind === "iframe") {
     return (
       <iframe
         className="aspect-video w-full rounded-3xl bg-jood-green-950"
         src={video.src}
-        title="الفيديو التعريفي لاستراحة الجود"
+        title={tr("الفيديو التعريفي لاستراحة الجود", "Al Jood Rest House intro video")}
         loading="lazy"
         allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
         allowFullScreen
@@ -31,7 +33,7 @@ export default function VideoBlock({ url, poster, video }: { url: string | null;
   return (
     <div
       role="img"
-      aria-label="الفيديو التعريفي قريبًا"
+      aria-label={tr("الفيديو التعريفي قريبًا", "Intro video coming soon")}
       className="relative isolate grid aspect-video w-full place-items-center overflow-hidden rounded-3xl bg-gradient-to-br from-jood-green-800 to-jood-green-950"
     >
       <Pattern className="text-jood-gold" opacity={0.1} />
@@ -39,7 +41,7 @@ export default function VideoBlock({ url, poster, video }: { url: string | null;
         <span className="grid size-16 place-items-center rounded-full border border-jood-gold/50 text-jood-gold">
           <Play aria-hidden className="size-6" strokeWidth={1.25} />
         </span>
-        <span className="text-sm">الفيديو التعريفي قريبًا</span>
+        <span className="text-sm">{tr("الفيديو التعريفي قريبًا", "Intro video coming soon")}</span>
       </div>
     </div>
   );

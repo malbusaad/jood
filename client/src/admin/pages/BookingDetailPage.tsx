@@ -123,6 +123,7 @@ export default function BookingDetailPage() {
               <div><dt className="text-jood-ink/55">الخروج</dt><dd>{formatDateAr(b.endDate)}</dd></div>
               <div><dt className="text-jood-ink/55">عدد الأيام</dt><dd>{days}</dd></div>
               <div><dt className="text-jood-ink/55">المصدر</dt><dd>{CHANNEL[b.channel]}</dd></div>
+              <div><dt className="text-jood-ink/55">لغة الضيف</dt><dd>{b.guestLanguage === "EN" ? "الإنجليزية" : "العربية"}</dd></div>
               <div className="sm:col-span-2"><dt className="text-jood-ink/55">المحجوز</dt><dd>{resources.map((r) => r.name).join("، ")}</dd></div>
               <div><dt className="text-jood-ink/55">تاريخ الطلب</dt><dd>{dateTime(b.createdAt)}</dd></div>
               {b.expiresAt && <div><dt className="text-jood-ink/55">مهلة الدفع تنتهي</dt><dd className="text-amber-800">{dateTime(b.expiresAt)}</dd></div>}
