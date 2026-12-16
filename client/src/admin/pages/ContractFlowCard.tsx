@@ -4,7 +4,7 @@ import { CheckCircle2, Circle, FileText, MessageCircle } from "lucide-react";
 import type { BookingDetail, PaymentMethod } from "../types";
 import CopyButton from "../../components/CopyButton";
 import { Button, Card, ErrorNote, dateTime, inputClass, money, useMutation } from "../ui";
-import { waLink, waMessages, waPortalMessage } from "../whatsapp";
+import { portalUrl, waLink, waMessages, waPortalMessage } from "../whatsapp";
 
 type Key = "deposit" | "confirm" | "contract" | "balance" | "portal";
 type Step = { key: Key; title: string; done: boolean; at?: string | null; hint?: string };
@@ -227,12 +227,12 @@ function PortalLink({ b, active, issued, onIssued, onChange }: {
           {b.guest.phone && (
             <a href={waLink(b.guest.phone, waPortalMessage(b, issued.url))} target="_blank" rel="noopener noreferrer"
               className="flex items-center justify-center gap-2 rounded-xl bg-[#1f7a4d] px-4 py-2.5 text-sm text-white hover:bg-[#19663f]">
-              <MessageCircle aria-hidden className="size-4" /> أرسل رابط البوابة عبر واتساب
+              <MessageCircle aria-hidden className="size-4" /> أرسل رابط البوابة عبر واتساب{b.guestLanguage === "EN" ? " (بالإنجليزية)" : ""}
             </a>
           )}
           <div className="flex items-center gap-2">
-            <p className="min-w-0 flex-1 truncate rounded-lg bg-white px-2 py-1 text-xs" dir="ltr">{issued.url}</p>
-            <CopyButton value={issued.url} label="نسخ" />
+            <p className="min-w-0 flex-1 truncate rounded-lg bg-white px-2 py-1 text-xs" dir="ltr">{portalUrl(b, issued.url)}</p>
+            <CopyButton value={portalUrl(b, issued.url)} label="نسخ" />
           </div>
           <p className="text-xs text-jood-ink/60">يظهر الرابط هنا مرة واحدة. صالح حتى {dateTime(issued.expiresAt)}.</p>
         </>

@@ -84,12 +84,17 @@ function waMessagesEn(b: BookingDetail) {
   ];
 }
 
+/** The portal link in the guest's language: an English guest's link opens the portal in English. */
+export function portalUrl(b: Pick<BookingDetail, "guestLanguage">, url: string) {
+  return b.guestLanguage === "EN" ? `${url}${url.includes("?") ? "&" : "?"}lang=en` : url;
+}
+
 /** Message carrying the guest's private portal link, in the guest's language. */
 export function waPortalMessage(b: BookingDetail, url: string) {
   const name = b.guest.name.split(" ")[0];
   if (b.guestLanguage === "EN") {
     // The link opens the portal in English (the guest can still switch to Arabic there).
-    const link = `${url}${url.includes("?") ? "&" : "?"}lang=en`;
+    const link = portalUrl(b, url);
     return `Hello ${name}, welcome to Al Jood Rest House.\nYour booking number is ${b.reference}.\nThis is your private link, with your booking details and the house instructions. Your door code and Wi-Fi details appear in it on the day you arrive:\n${link}\nThis link is for you only; please do not share it.`;
   }
   return `أهلًا ${name}، حياك الله في استراحة الجود.\nرقم حجزك ${b.reference}.\nهذا رابطك الخاص، وفيه تفاصيل الحجز والتعليمات، ويظهر فيه رمز الدخول والواي فاي يوم وصولك:\n${url}\nالرابط خاص بك، فلا تشاركه مع غيرك.`;

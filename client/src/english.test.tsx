@@ -7,7 +7,7 @@ import { renderApp } from "./test/render";
 import { siteFixture } from "./test/fixtures";
 import type { BookingOption, BookingReceipt, SiteContent } from "./content/types";
 import type { BookingDetail } from "./admin/types";
-import { waMessages, waPortalMessage } from "./admin/whatsapp";
+import { portalUrl, waMessages, waPortalMessage } from "./admin/whatsapp";
 
 const site: SiteContent = {
   ...siteFixture,
@@ -154,6 +154,9 @@ describe("WhatsApp messages for English guests", () => {
     const p = waPortalMessage(b, "https://jood.example/g/abc");
     expect(p).toContain("https://jood.example/g/abc?lang=en");
     expect(p).toMatch(/^Hello John, welcome to Al Jood Rest House\./);
+    // The link shown and copied in the booking page opens the portal in English too.
+    expect(portalUrl(b, "https://jood.example/g/abc")).toBe("https://jood.example/g/abc?lang=en");
+    expect(portalUrl({ guestLanguage: "AR" }, "https://jood.example/g/abc")).toBe("https://jood.example/g/abc");
     // Arabic guests keep the Arabic messages.
     expect(waMessages({ ...b, guestLanguage: "AR" })[0]!.text).toMatch(/^مرحبًا John/);
   });
