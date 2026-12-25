@@ -66,7 +66,7 @@ export const settingDefinitions = {
   stay: {
     public: true,
     schema: z.object({ checkIn: hhmm, checkOut: hhmm }),
-    initial: { checkIn: "14:00", checkOut: "04:00" },
+    initial: { checkIn: "15:00", checkOut: "04:00" },
   },
   houseRules: {
     public: true,
@@ -90,7 +90,7 @@ export const settingDefinitions = {
     public: true,
     schema: z.array(z.object({ q: text(300), a: text(2000) })).max(50),
     initial: [
-      { q: "ما أوقات الدخول والخروج؟", a: "الدخول الساعة 2:00 ظهرًا، والخروج الساعة 4:00 فجر اليوم التالي." },
+      { q: "ما أوقات الدخول والخروج؟", a: "الدخول الساعة 3:00 عصرًا، والخروج الساعة 4:00 فجر اليوم التالي." },
       {
         q: "كم سعر حجز الاستراحة كاملة؟",
         a: "950 ريالًا لليوم من الأحد إلى الأربعاء، و1,200 ريال لليوم من الخميس إلى السبت. قد تختلف الأسعار في المواسم والتواريخ الخاصة، ويظهر لك السعر النهائي قبل إرسال طلب الحجز.",
@@ -255,7 +255,7 @@ export const settingDefinitions = {
         "Follow the safety instructions.",
       ],
       faqs: [
-        { q: "What are the check-in and check-out times?", a: "Check-in is at 2:00 PM and check-out is at 4:00 AM the following day." },
+        { q: "What are the check-in and check-out times?", a: "Check-in is at 3:00 PM and check-out is at 4:00 AM the following day." },
         {
           q: "How much does it cost to book the entire rest house?",
           a: "SAR 950 per day from Sunday to Wednesday, and SAR 1,200 per day from Thursday to Saturday. Prices may differ in seasons and on special dates; you see the final price before sending your booking request.",

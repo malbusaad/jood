@@ -70,7 +70,7 @@ describe("door code on confirmation", () => {
     expect(lock.codes.size).toBe(1);
     const [externalId, sent] = [...lock.codes.entries()][0]!;
     expect(sent!.code).toMatch(/^\d{6}$/);
-    expect(sent!.startsAt.toISOString()).toBe(`${start}T11:00:00.000Z`); // 14:00 Riyadh
+    expect(sent!.startsAt.toISOString()).toBe(`${start}T12:00:00.000Z`); // 15:00 Riyadh
     expect(sent!.endsAt.toISOString()).toBe(`${addDays(start, 1)}T01:00:00.000Z`); // 04:00 Riyadh next day
 
     const row = await db.doorCode.findFirstOrThrow();
@@ -317,7 +317,7 @@ describe("door codes for bookings confirmed without the button (e.g. imported re
     expect(lock.calls.filter((c) => c === "add")).toHaveLength(1);
     const c = await db.doorCode.findFirstOrThrow({ where: { bookingId: b.id } });
     expect(c.status).toBe("ACTIVE");
-    expect(c.startsAt.toISOString()).toBe(`${start}T11:00:00.000Z`);
+    expect(c.startsAt.toISOString()).toBe(`${start}T12:00:00.000Z`);
     expect(c.endsAt.toISOString()).toBe(`${addDays(start, 1)}T01:00:00.000Z`);
   });
 
@@ -329,8 +329,8 @@ describe("door codes for bookings confirmed without the button (e.g. imported re
     expect(await ensureDoorCodes(db, lock, box, noAlerts)).toBe(1);
     const active = await db.doorCode.findMany({ where: { bookingId: b.id, status: "ACTIVE" }, orderBy: { startsAt: "asc" } });
     expect(active.map((c) => [c.startsAt.toISOString(), c.endsAt.toISOString()])).toEqual([
-      [`${s1}T11:00:00.000Z`, `${addDays(s1, 1)}T01:00:00.000Z`],
-      [`${s2}T11:00:00.000Z`, `${addDays(s2, 1)}T01:00:00.000Z`],
+      [`${s1}T12:00:00.000Z`, `${addDays(s1, 1)}T01:00:00.000Z`],
+      [`${s2}T12:00:00.000Z`, `${addDays(s2, 1)}T01:00:00.000Z`],
     ]);
     const codes = [...lock.codes.values()].map((c) => c.code);
     expect(new Set(codes).size).toBe(1); // one number for the guest
@@ -376,7 +376,7 @@ describe("door codes for bookings confirmed without the button (e.g. imported re
     expect(e.status, JSON.stringify(e.body)).toBe(200);
     const windows = [...lock.codes.values()];
     expect(windows).toHaveLength(1);
-    expect(windows[0]!.startsAt.toISOString()).toBe(`${addDays(s1, 1)}T11:00:00.000Z`);
+    expect(windows[0]!.startsAt.toISOString()).toBe(`${addDays(s1, 1)}T12:00:00.000Z`);
   });
 
   it("does nothing when the lock is switched off; a TTLock failure alerts the owner once and is not retried in a loop", async () => {

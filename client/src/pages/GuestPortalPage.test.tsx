@@ -11,7 +11,7 @@ const portal = {
   reference: "JD-000007",
   startDate: "2026-12-10",
   endDate: "2026-12-11",
-  checkIn: "14:00",
+  checkIn: "15:00",
   checkOut: "04:00",
   items: ["الاستراحة كاملة"],
   houseRules: ["المحافظة على نظافة الاستراحة."],
@@ -48,7 +48,7 @@ describe("guest portal page", () => {
     renderPortal({ status: 200, body: portal });
     expect(await screen.findByRole("heading", { name: "أهلًا سارة" })).toBeInTheDocument();
     expect(screen.getByText("JD-000007")).toBeInTheDocument();
-    expect(screen.getByText("2:00 ظهرًا")).toBeInTheDocument();
+    expect(screen.getByText("3:00 عصرًا")).toBeInTheDocument();
     expect(screen.getByText("4:00 فجرًا")).toBeInTheDocument();
     expect(screen.getByText(/يظهر رمز الدخول وبيانات الواي فاي هنا يوم وصولك/)).toBeInTheDocument();
     expect(screen.getByText("المحافظة على نظافة الاستراحة.")).toBeInTheDocument();

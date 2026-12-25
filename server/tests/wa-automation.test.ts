@@ -179,7 +179,7 @@ describe("messages on booking events", () => {
     await setMode("LIVE");
     const { agent } = await signedIn(app);
     const b = await confirmedPaid(agent);
-    const checkIn = checkinInstant(b.startDate, "14:00").getTime();
+    const checkIn = checkinInstant(b.startDate, "15:00").getTime();
     const checkOut = checkoutInstant(b.endDate, "04:00").getTime();
     expect((await msg(b.id, "REMINDER")).scheduledAt.getTime()).toBe(checkIn - 24 * HOUR);
     expect((await msg(b.id, "ACCESS")).scheduledAt.getTime()).toBe(checkIn - 2 * HOUR);
@@ -196,7 +196,7 @@ describe("messages on booking events", () => {
     await pay(agent, unpaid.id, 475).expect(201);
     await status(agent, unpaid.id, "CONFIRMED").expect(200);
     const paid = await confirmedPaid(agent, { phone: "0500000002" }, addDays(SUN, 1));
-    const at = (b: { startDate: Date }) => new Date(checkinInstant(b.startDate, "14:00").getTime() - 23 * HOUR);
+    const at = (b: { startDate: Date }) => new Date(checkinInstant(b.startDate, "15:00").getTime() - 23 * HOUR);
     await processDueMessages(db, deps(), at(unpaid));
     await processDueMessages(db, deps(), at(paid));
     const reminders = wa.sent.filter((s) => s.template === "jood_reminder");
@@ -218,7 +218,7 @@ describe("messages on booking events", () => {
 });
 
 describe("entry code message (2 hours before check-in)", () => {
-  const twoHoursBefore = (b: { startDate: Date }) => new Date(checkinInstant(b.startDate, "14:00").getTime() - 2 * HOUR + 60_000);
+  const twoHoursBefore = (b: { startDate: Date }) => new Date(checkinInstant(b.startDate, "15:00").getTime() - 2 * HOUR + 60_000);
 
   it("sends the TTLock code of this booking when everything is paid — the stored copy hides it", async () => {
     await setMode("LIVE");
@@ -330,7 +330,7 @@ describe("reliability", () => {
     const b = await confirmedPaid(agent);
     const s = (await agent.get("/api/admin/settings")).body.whatsappAutomation;
     await agent.put("/api/admin/settings/whatsappAutomation").send({ ...s, reminderHoursBefore: 48 }).expect(200);
-    expect((await msg(b.id, "REMINDER")).scheduledAt.getTime()).toBe(checkinInstant(b.startDate, "14:00").getTime() - 48 * HOUR);
+    expect((await msg(b.id, "REMINDER")).scheduledAt.getTime()).toBe(checkinInstant(b.startDate, "15:00").getTime() - 48 * HOUR);
   });
 });
 

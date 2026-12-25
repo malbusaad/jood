@@ -15,7 +15,7 @@ const site: SiteContent = {
   contentEn: {
     general: { name: "Al Jood Rest House", tagline: "Al Aziziyah · Al Khobar", welcome: "Welcome to Al Jood Rest House", description: "A quiet place for family and friends.", location: { district: "Al Aziziyah", city: "Al Khobar", country: "Saudi Arabia" } },
     houseRules: ["Keep the rest house clean."],
-    faqs: [{ q: "What are the check-in and check-out times?", a: "Check-in is at 2:00 PM." }],
+    faqs: [{ q: "What are the check-in and check-out times?", a: "Check-in is at 3:00 PM." }],
     cancellationPolicy: null,
     gathernNotice: "Gathern fees may apply.",
     tourismLicenseText: "Licensed by the Ministry of Tourism",
@@ -94,7 +94,7 @@ describe("English site", () => {
 const TOKEN = "a".repeat(43);
 const portal = {
   siteName: "استراحة الجود", guestName: "John Smith", reference: "JD-000007", startDate: "2026-12-10", endDate: "2026-12-11",
-  checkIn: "14:00", checkOut: "04:00", items: ["الاستراحة كاملة"], houseRules: ["المحافظة على نظافة الاستراحة."],
+  checkIn: "15:00", checkOut: "04:00", items: ["الاستراحة كاملة"], houseRules: ["المحافظة على نظافة الاستراحة."],
   departureInstructions: ["إطفاء الأنوار."], contact: { phone: null, whatsapp: null, email: null, mapUrl: null },
   location: { district: "العزيزية", city: "الخبر", country: "السعودية" },
   codes: { entryCode: "4321", wifiName: null, wifiPassword: null }, codesAvailableOn: null,

@@ -13,7 +13,7 @@ describe("public site API", () => {
     const res = await request(app).get("/api/public/site");
     expect(res.status).toBe(200);
     expect(res.body.general.name).toBe("استراحة الجود");
-    expect(res.body.stay).toEqual({ checkIn: "14:00", checkOut: "04:00" });
+    expect(res.body.stay).toEqual({ checkIn: "15:00", checkOut: "04:00" });
     expect(res.body.houseRules).toHaveLength(12);
     expect(res.body.amenities).toHaveLength(11);
     expect(JSON.stringify(res.body.amenities)).not.toMatch(/مسبح/);

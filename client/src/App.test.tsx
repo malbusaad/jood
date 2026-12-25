@@ -83,7 +83,7 @@ describe("home page", () => {
   it("shows check-in and check-out times from settings", async () => {
     renderApp("/");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByText("2:00 ظهرًا")).toBeInTheDocument();
+    expect(screen.getByText("3:00 عصرًا")).toBeInTheDocument();
     expect(screen.getByText("4:00 فجرًا")).toBeInTheDocument();
   });
 
