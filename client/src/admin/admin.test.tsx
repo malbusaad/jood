@@ -253,7 +253,7 @@ describe("door code", () => {
 describe("settings", () => {
   const settings = {
     general: { name: "استراحة الجود", tagline: "x", welcome: "x", description: "x", location: { district: "العزيزية", city: "الخبر", country: "السعودية" } },
-    stay: { checkIn: "14:00", checkOut: "04:00" },
+    stay: { checkIn: "15:00", checkOut: "04:00" },
     contact: { phone: null, whatsapp: null, email: null, mapUrl: null },
     gathern: { url: null, notice: "تنبيه" },
     bank: { bankName: null, accountHolder: null, iban: null, instructions: null },

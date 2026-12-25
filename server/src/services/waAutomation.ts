@@ -313,7 +313,7 @@ export function sampleMessage(kind: WaKind, s: SettingValue<"whatsappAutomation"
     payment_instructions: "تحويل بنكي — (تجربة)",
     payment_status_note: "رسالة تجريبية.",
     balance_due_by: "الأربعاء 2:00 م",
-    check_in_time: "2:00 ظهرًا",
+    check_in_time: "3:00 عصرًا",
     check_out_time: "4:00 فجرًا",
     door_code: "000000",
     wifi_name: "ALJOOD",

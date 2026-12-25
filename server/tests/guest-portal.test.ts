@@ -92,7 +92,7 @@ describe("guest portal", () => {
     expect(res.body).toMatchObject({
       guestName: "سارة محمد القحطاني",
       reference: booking.reference,
-      checkIn: "14:00",
+      checkIn: "15:00",
       checkOut: "04:00",
       items: ["الاستراحة كاملة"],
       departureInstructions: ["أطفئ الأنوار"],

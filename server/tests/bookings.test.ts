@@ -420,7 +420,7 @@ describe("contract", () => {
     expect(text).toContain("500 ريال");
     expect(text).toContain("1,900 ريال");
     expect(text).toContain("2,400 ريال"); // total payable incl. deposit
-    expect(text).toContain("2:00 ظهرًا");
+    expect(text).toContain("3:00 عصرًا");
     expect(text).toContain("72 ساعة");
     expect(text).toContain("يُعد تحويله العربون أو مبلغ الحجز موافقةً منه");
     expect(text).not.toMatch(/\{\{/);
