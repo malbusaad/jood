@@ -9,6 +9,7 @@ import { localizeError } from "../lib/errorsEn.js";
 import { HttpError, parse } from "../lib/http.js";
 import { resolveRule } from "../services/pricing.js";
 import { blockedResources } from "../services/conflicts.js";
+import { externallyBlocked } from "../services/calendarSync.js";
 import { createBooking, evaluateSelection, expireStaleBookings } from "../services/bookings.js";
 import type { WhatsAppSender } from "../services/notifications.js";
 import { SITE_IMAGES, isSiteImageSlot, logoVersion, readLogo } from "../services/licenseLogo.js";
@@ -147,6 +148,8 @@ export function publicRouter(
     const today = todayInRiyadh();
     const dates = eachDate(from, to);
     const blocked = (await blockedResources(db, [full.id], dates)).get(full.id) ?? new Set();
+    // Days booked on another site (ربط التقويم) show as taken too.
+    for (const d of (await externallyBlocked(db, dates)).keys()) blocked.add(d);
 
     res.set("Cache-Control", "no-store");
     res.json({

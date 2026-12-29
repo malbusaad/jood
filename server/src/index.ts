@@ -11,6 +11,7 @@ import { webPushSend } from "./services/push.js";
 import { alertUnpaidBalances, completeFinishedStays, expireStaleBookings } from "./services/bookings.js";
 import { ttlockClient, ttlockConfigFromEnv } from "./services/ttlock.js";
 import { makeSecretBox } from "./lib/secretBox.js";
+import { fetchFeed, syncAllFeeds } from "./services/calendarSync.js";
 
 const env = loadEnv();
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +66,11 @@ setInterval(ensureCodes, 5 * 60 * 1000).unref();
 const recurringExpenses = () => ensureRecurringExpenses(prisma).catch((err) => console.error("[recurring-expenses]", err instanceof Error ? err.message : err));
 setTimeout(recurringExpenses, 20_000).unref();
 setInterval(recurringExpenses, 60 * 60 * 1000).unref();
+
+// «ربط التقويم»: reads the other booking sites' calendars every 30 minutes (their booked days close booking here).
+const calendars = () => syncAllFeeds(prisma, fetchFeed, whatsapp).catch((err) => console.error("[calendar-sync]", err instanceof Error ? err.message : err));
+setTimeout(calendars, 30_000).unref();
+setInterval(calendars, 30 * 60 * 1000).unref();
 
 // Guest WhatsApp messages: sends what is due, every minute (state lives in the database).
 const waTimer = setInterval(() => {

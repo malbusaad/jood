@@ -2,12 +2,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../../api/client";
 import type { ResourceRef } from "../types";
-import { Button, Card, ErrorNote, Field, PageTitle, dayLabel, inputClass, money, useApi, useMutation } from "../ui";
+import { Button, Card, ErrorNote, Field, ExternalDaysNote, PageTitle, dayLabel, inputClass, money, useApi, useMutation } from "../ui";
 import { DISCOUNT_LABEL, previewDiscount, r2, type DiscountType } from "../manualDiscount";
 import DayChips from "./DayChips";
 import GuestAutocomplete, { type SuggestedGuest } from "./GuestAutocomplete";
 
-type Q = { available: true; total: number; deposit: number } | { available: false; reason: string };
+type Q = { available: true; external?: { date: string; names: string[] }[]; total: number; deposit: number } | { available: false; reason: string };
 type Method = "BANK_TRANSFER" | "CASH" | "GATHERN";
 
 const DAY = 86_400_000;
@@ -228,6 +228,7 @@ export default function NewBookingPage() {
             <input value={f.adminNotes} onChange={(e) => setF({ ...f, adminNotes: e.target.value })} className={inputClass} />
           </Field>
           {quote && !quote.available && <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 md:col-span-3">{quote.reason}</p>}
+          {quote?.available && <ExternalDaysNote external={quote.external} className="md:col-span-3" />}
           {firstDay && firstDay < new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Riyadh" }) && (
             <p className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 md:col-span-3" role="status">
               تاريخ سابق: يُسجَّل الحجز كما هو (مثل ضيف وصل قبل إكمال الحجز والعقد). لا يُنشأ له رقم باب إذا انتهت إقامته.

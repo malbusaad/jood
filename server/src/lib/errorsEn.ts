@@ -54,7 +54,7 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/يُحجز أيام .* فقط/, () => "This option can only be booked on certain weekdays; the selected day is for the entire rest house only"],
   [/ضمن موسم — للحجز الكامل فقط$/, () => "The selected day is in a season; only the entire rest house can be booked"],
   [/غير متاح للحجز يوم/, () => "One of the selected options is not available on one of the chosen days"],
-  [/ محجوز يوم /, () => "One of the chosen days is already booked"],
+  [/(^| )محجوز يوم /, () => "One of the chosen days is already booked"],
   [/^الحد الأدنى لاستخدام كود الخصم (\d+) ريال$/, (m) => `This discount code needs a booking of at least SAR ${m[1]}`],
 ];
 

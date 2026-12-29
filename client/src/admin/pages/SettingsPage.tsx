@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useUser } from "../auth";
+import { CalendarSyncSettings } from "./CalendarSyncSettings";
 import { ImageUploadCard, LicenseLogoCard, TickerEditor, type TickerValue } from "./SiteExtrasSettings";
 import { Button, Card, ErrorNote, Field, Loading, PageTitle, inputClass, useApi, useMutation } from "../ui";
 
@@ -533,6 +534,7 @@ const TABS = [
   { id: "guest", label: "بوابة الضيف", keys: ["guestPortal"] },
   { id: "lock", label: "قفل الباب", keys: ["doorLock", "lockStatus"] },
   { id: "english", label: "الإنجليزية", keys: ["contentEn"] },
+  { id: "calendars", label: "ربط التقويم", keys: ["calendarSync"] },
   { id: "contract", label: "العقد", keys: ["contract"] },
   { id: "notify", label: "الإشعارات", keys: ["notifications"] },
   { id: "account", label: "حسابي", keys: [] },
@@ -544,7 +546,7 @@ export default function SettingsPage() {
   const { data, error, loading } = useApi<Json>("/api/admin/settings");
   const [tab, setTab] = useState("site");
 
-  const tabs = TABS.filter((t) => owner || t.keys.length === 0 || t.keys.some((k) => !SECTIONS.find((s) => s.key === k)?.ownerOnly && k !== "contract"));
+  const tabs = TABS.filter((t) => owner || (t.id !== "calendars" && (t.keys.length === 0 || t.keys.some((k) => !SECTIONS.find((s) => s.key === k)?.ownerOnly && k !== "contract"))));
   const current = tabs.find((t) => t.id === tab) ?? tabs[0]!;
 
   return (
@@ -568,6 +570,7 @@ export default function SettingsPage() {
             if (key === "contract") return owner ? <ContractEditor key={key} initial={data.contract as { template: string; templateEn: string }} /> : null;
             if (key === "contentEn") return data.contentEn ? <ContentEnEditor key={key} initial={data.contentEn as ContentEn} ticker={data.ticker as TickerValue | undefined} canEdit={owner} /> : null;
             if (key === "lockStatus") return owner ? <LockStatusCard key={key} /> : null;
+            if (key === "calendarSync") return owner ? <CalendarSyncSettings key={key} /> : null;
             if (key === "ticker") return <TickerEditor key={key} initial={data.ticker as TickerValue} canEdit={owner} />;
             if (key === "licenseLogo") return <LicenseLogoCard key={key} canEdit={owner} />;
             if (key === "siteLogo")

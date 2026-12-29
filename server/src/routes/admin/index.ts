@@ -11,6 +11,8 @@ import { auditRouter, notificationsRouter } from "./activity.js";
 import { bookingsRouter, calendarRouter, dashboardRouter, guestsRouter } from "./bookings.js";
 import type { WhatsAppConfig, WhatsAppSender, WhatsAppTemplateSender } from "../../services/notifications.js";
 import { whatsappRouter } from "./whatsapp.js";
+import { calendarSyncRouter } from "./calendarSync.js";
+import { fetchFeed, type FeedFetcher } from "../../services/calendarSync.js";
 import { pushRouter } from "./push.js";
 import { expensesRouter, importRouter, reportsRouter } from "./finance.js";
 import { mediaRouter } from "./media.js";
@@ -35,6 +37,7 @@ export function adminRouter(
     waConfig?: WhatsAppConfig | null;
     waSend?: WhatsAppTemplateSender | null;
     push?: { send: PushSend; subject: string } | null;
+    calendarFetch?: FeedFetcher;
   },
 ) {
   const router = Router();
@@ -58,6 +61,7 @@ export function adminRouter(
   router.use("/notifications", notificationsRouter(db));
   router.use("/push", pushRouter(db, { box: opts.secretBox, push: opts.push ?? null }));
   router.use("/audit", requireRole("OWNER"), auditRouter(db));
+  router.use("/calendar-sync", requireRole("OWNER"), calendarSyncRouter(db, { publicBaseUrl: opts.publicBaseUrl, fetcher: opts.calendarFetch ?? fetchFeed, whatsapp: opts.whatsapp }));
 
   /** Ministry of Tourism logo: uploaded by the owner as base64 JSON (PNG/JPG/WebP, max 512 KB). */
   router.get("/license-logo", async (_req, res) => {

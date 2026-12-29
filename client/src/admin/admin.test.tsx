@@ -323,6 +323,35 @@ describe("settings", () => {
     expect((calls.find((c) => c.method === "PUT")!.body as { data: string }).data).toMatch(/^data:image\/png;base64,/);
   });
 
+  it("«ربط التقويم»: shows our link and adds the other site's calendar (owner only)", async () => {
+    const exportUrl = "https://jood.example/api/calendar/" + "a".repeat(48) + ".ics";
+    const feed = { id: "f1", name: "ليواني", url: "https://liwanee.com/calendar/ical/x.ics", active: true, lastSyncAt: "2026-12-29T10:00:00.000Z", lastTryAt: "2026-12-29T10:00:00.000Z", lastError: null, upcoming: ["2027-01-07"] };
+    const calls = mockAdminApi(
+      {
+        "GET /api/admin/settings": () => [200, settings],
+        "GET /api/admin/calendar-sync": () => [200, { exportUrl, feeds: [] }],
+        "POST /api/admin/calendar-sync/feeds": () => [201, { exportUrl, feeds: [feed], result: { ok: true, days: 1 } }],
+      },
+      OWNER,
+    );
+    renderAt("/admin/settings");
+    fireEvent.click(await screen.findByRole("tab", { name: "ربط التقويم" }));
+    expect(await screen.findByLabelText("رابط تقويم الاستراحة")).toHaveValue(exportUrl);
+    fireEvent.change(screen.getByLabelText("رابط التقويم (.ics)"), { target: { value: " https://liwanee.com/calendar/ical/x.ics " } });
+    fireEvent.click(screen.getByRole("button", { name: "إضافة" }));
+    expect(await screen.findByText("تمت المزامنة: 1 يوم محجوز في التقويم.")).toBeInTheDocument();
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ name: "ليواني", url: "https://liwanee.com/calendar/ical/x.ics" });
+    expect(screen.getByText(/أيام محجوزة قادمة \(1\)/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "حذف ليواني" })).toBeInTheDocument();
+  });
+
+  it("hides «ربط التقويم» from staff", async () => {
+    mockAdminApi({ "GET /api/admin/settings": () => [200, { ...settings, bank: undefined }] }, STAFF);
+    renderAt("/admin/settings");
+    expect(await screen.findByText("تعديل الإعدادات متاح للمالك فقط.")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "ربط التقويم" })).not.toBeInTheDocument();
+  });
+
   it("saves the Gathern link", async () => {
     const calls = mockAdminApi(
       {

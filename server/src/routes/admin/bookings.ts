@@ -1,9 +1,10 @@
 import { Router } from "express";
+import { externallyBlocked } from "../../services/calendarSync.js";
 import { z } from "zod";
 import { Prisma, type BookingStatus, type PrismaClient } from "@prisma/client";
 import { HttpError, parse, uuidParam } from "../../lib/http.js";
 import { audit } from "../../lib/audit.js";
-import { addDays, fromIsoDate, isoDate, todayInRiyadh, toIsoDate } from "../../lib/dates.js";
+import { addDays, eachDate, fromIsoDate, isoDate, todayInRiyadh, toIsoDate } from "../../lib/dates.js";
 import { rescheduleTimed } from "../../services/waAutomation.js";
 import { nationalIdSchema, phoneSchema } from "../../settings/registry.js";
 import {
@@ -243,7 +244,9 @@ export function bookingsRouter(
         editing = { bookingId: sel.bookingId, keepDates: items.map((i) => toIsoDate(i.date)) };
       }
       const ev = await evaluateSelection(db, sel, { channel: "MANUAL", editing });
-      res.json({ available: true, lines: ev.quote.lines, total: Number(ev.quote.total), deposit: ev.deposit });
+      // Days booked on another site: allowed for the owner (often the same booking), shown as a warning.
+      const external = [...(await externallyBlocked(db, ev.dates)).entries()].sort().map(([date, names]) => ({ date, names }));
+      res.json({ available: true, lines: ev.quote.lines, total: Number(ev.quote.total), deposit: ev.deposit, external });
     } catch (err) {
       if (err instanceof HttpError && err.status < 500) return void res.json({ available: false, reason: err.message });
       throw err;
@@ -567,6 +570,8 @@ export function calendarRouter(db: PrismaClient) {
         // The booked days themselves: a booking on separate days is not shown on the days in between.
         days: [...new Set(b.items.map((i) => toIsoDate(i.date)))].sort(),
       })),
+      // Days booked on other sites (ربط التقويم).
+      external: [...(await externallyBlocked(db, eachDate(from, to))).entries()].sort().map(([date, names]) => ({ date, names })),
     });
   });
   return router;
