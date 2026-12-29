@@ -65,30 +65,30 @@ enum AmenityCategory {
 }
 
 model Amenity {
-  id           String          @id @default(uuid()) @db.Uuid
-  slug         String          @unique @db.VarChar(60)
-  name         String          @db.VarChar(120)
-  description  String?
+  id             String          @id @default(uuid()) @db.Uuid
+  slug           String          @unique @db.VarChar(60)
+  name           String          @db.VarChar(120)
+  description    String?
   /// نص السعة كما يكتبه المالك، مثل «12 إلى 15 شخصًا»
-  capacityText String?         @map("capacity_text") @db.VarChar(80)
-  capacityMax  Int?            @map("capacity_max")
+  capacityText   String?         @map("capacity_text") @db.VarChar(80)
+  capacityMax    Int?            @map("capacity_max")
   /// ملاحظة قصيرة مثل «متكامل» أو «العدد: 2»
-  note         String?         @db.VarChar(120)
+  note           String?         @db.VarChar(120)
   /// النصوص بالإنجليزية للموقع الإنجليزي (فارغة = يظهر النص العربي)
-  nameEn         String?       @map("name_en") @db.VarChar(120)
-  descriptionEn  String?       @map("description_en")
-  capacityTextEn String?       @map("capacity_text_en") @db.VarChar(80)
-  noteEn         String?       @map("note_en") @db.VarChar(120)
-  icon         String          @default("outdoor") @db.VarChar(30)
+  nameEn         String?         @map("name_en") @db.VarChar(120)
+  descriptionEn  String?         @map("description_en")
+  capacityTextEn String?         @map("capacity_text_en") @db.VarChar(80)
+  noteEn         String?         @map("note_en") @db.VarChar(120)
+  icon           String          @default("outdoor") @db.VarChar(30)
   /// مرفق (مكان) أو خدمة — للعرض في قسمين بصفحة «المرافق والخدمات»
-  category     AmenityCategory @default(FACILITY)
-  sortOrder    Int             @default(0) @map("sort_order")
+  category       AmenityCategory @default(FACILITY)
+  sortOrder      Int             @default(0) @map("sort_order")
   /// إخفاء مؤقت من الموقع العام
-  visible      Boolean         @default(true)
+  visible        Boolean         @default(true)
   /// متاح للاستخدام/الحجز (يوقفه المالك عند الحاجة، مثل الجلسات الخارجية في غير موسمها)
-  available    Boolean         @default(true)
-  createdAt    DateTime        @default(now()) @map("created_at")
-  updatedAt    DateTime        @updatedAt @map("updated_at")
+  available      Boolean         @default(true)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
 
   resources ResourceAmenity[]
   media     MediaAsset[]
@@ -109,23 +109,23 @@ enum ResourceKind {
 /// قاعدة التعارض: يتعارض موردان إذا اشتركا في أي مرفق، أو إذا وُجد بينهما تعارض صريح
 /// في ResourceConflict. الاستراحة كاملة تشمل كل المرافق، فتتعارض تلقائيًا مع كل الأجزاء.
 model BookingResource {
-  id          String       @id @default(uuid()) @db.Uuid
-  slug        String       @unique @db.VarChar(60)
-  name        String       @db.VarChar(120)
-  description String?
-  kind        ResourceKind
+  id                String       @id @default(uuid()) @db.Uuid
+  slug              String       @unique @db.VarChar(60)
+  name              String       @db.VarChar(120)
+  description       String?
+  kind              ResourceKind
   /// يظهر للحجز في الموقع
-  active      Boolean      @default(true)
+  active            Boolean      @default(true)
   /// جزء «الاستراحة كاملة ما عدا…»: يشمل كل المرافق إلا المستثناة، والمرافق المضافة لاحقًا تنضم إليه تلقائيًا
-  allExcept   Boolean      @default(false) @map("all_except")
+  allExcept         Boolean      @default(false) @map("all_except")
   /// للحجز الجزئي: أيام الأسبوع المتاح فيها (0 = الأحد). فارغة = كل الأيام. لا يُتاح أبدًا داخل المواسم والأسعار الخاصة
-  availableWeekdays Int[]  @default([]) @map("available_weekdays")
+  availableWeekdays Int[]        @default([]) @map("available_weekdays")
   /// الاسم والوصف بالإنجليزية للموقع الإنجليزي
-  nameEn        String?    @map("name_en") @db.VarChar(120)
-  descriptionEn String?    @map("description_en")
-  sortOrder   Int          @default(0) @map("sort_order")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  nameEn            String?      @map("name_en") @db.VarChar(120)
+  descriptionEn     String?      @map("description_en")
+  sortOrder         Int          @default(0) @map("sort_order")
+  createdAt         DateTime     @default(now()) @map("created_at")
+  updatedAt         DateTime     @updatedAt @map("updated_at")
 
   amenities    ResourceAmenity[]
   pricingRules PricingRule[]
@@ -722,4 +722,38 @@ model Expense {
   @@index([date])
   @@index([seriesId])
   @@map("expenses")
+}
+
+// ─────────────────────────── ربط التقويم (iCal) ───────────────────────────
+
+/// تقويم خارجي (مثل ليواني أو قاذر) يُقرأ من رابط ‎.ics: أيامه المحجوزة تُغلق الحجز في الموقع.
+model CalendarFeed {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @db.VarChar(80)
+  url        String    @db.VarChar(1000)
+  active     Boolean   @default(true)
+  /// آخر مزامنة ناجحة
+  lastSyncAt DateTime? @map("last_sync_at")
+  /// آخر محاولة (ناجحة أو فاشلة)
+  lastTryAt  DateTime? @map("last_try_at")
+  /// سبب فشل آخر محاولة (فارغ إذا نجحت)
+  lastError  String?   @map("last_error") @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  blocks ExternalBlock[]
+
+  @@map("calendar_feeds")
+}
+
+/// يوم محجوز في تقويم خارجي. لا يُحفظ اسم الضيف ولا أي بيانات شخصية: التاريخ فقط.
+model ExternalBlock {
+  feedId String   @map("feed_id") @db.Uuid
+  date   DateTime @db.Date
+
+  feed CalendarFeed @relation(fields: [feedId], references: [id], onDelete: Cascade)
+
+  @@id([feedId, date])
+  @@index([date])
+  @@map("external_blocks")
 }

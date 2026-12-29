@@ -161,3 +161,14 @@ export function dayLabel(iso: string) {
 export function nightsBetween(start: string, end: string) {
   return Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86_400_000);
 }
+
+/** Owner booking form: the chosen days are booked on another site (ربط التقويم) — allowed, but worth a look. */
+export function ExternalDaysNote({ external, className = "" }: { external?: { date: string; names: string[] }[]; className?: string }) {
+  if (!external || external.length === 0) return null;
+  const names = [...new Set(external.flatMap((e) => e.names))].join("، ");
+  return (
+    <p className={`rounded-xl bg-sky-50 px-4 py-3 text-sm text-sky-900 ${className}`} role="status">
+      {external.map((e) => dayLabel(e.date)).join("، ")} محجوز في {names}. إذا كان هذا الحجز نفسه (ضيف {names}) فتابع، وإلا فتأكد قبل الحفظ حتى لا يتكرر الحجز.
+    </p>
+  );
+}

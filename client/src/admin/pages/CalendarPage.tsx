@@ -41,6 +41,14 @@ function Chip({ b }: { b: CalendarBooking }) {
   );
 }
 
+function ExternalChip({ names }: { names: string[] }) {
+  return (
+    <span title="محجوز في موقع آخر (ربط التقويم)" className="block truncate rounded-md bg-sky-100 px-1.5 py-0.5 text-[11px] leading-5 text-sky-900">
+      محجوز في {names.join("، ")}
+    </span>
+  );
+}
+
 export default function CalendarPage() {
   const today = useMemo(() => {
     const d = new Date();
@@ -50,7 +58,7 @@ export default function CalendarPage() {
   const [view, setView] = useState<View>("month");
   const [anchor, setAnchor] = useState(today);
   const { start, end } = range(view, anchor);
-  const { data, error, loading } = useApi<{ bookings: CalendarBooking[] }>(`/api/admin/calendar?from=${toIso(start)}&to=${toIso(end)}`);
+  const { data, error, loading } = useApi<{ bookings: CalendarBooking[]; external?: { date: string; names: string[] }[] }>(`/api/admin/calendar?from=${toIso(start)}&to=${toIso(end)}`);
 
   const byDay = useMemo(() => {
     const map = new Map<string, CalendarBooking[]>();
@@ -62,6 +70,8 @@ export default function CalendarPage() {
     }
     return map;
   }, [data]);
+  // Days booked on other sites (ربط التقويم): closed to guests here.
+  const external = useMemo(() => new Map((data?.external ?? []).map((e) => [e.date, e.names])), [data]);
 
   const step = (dir: number) =>
     setAnchor((a) => (view === "month" ? new Date(a.getFullYear(), a.getMonth() + dir, 1) : addDays(a, dir * (view === "week" ? 7 : 1))));
@@ -95,7 +105,8 @@ export default function CalendarPage() {
           <Loading />
         ) : view === "day" ? (
           <ul className="space-y-2">
-            {(byDay.get(toIso(anchor)) ?? []).length === 0 && <li className="py-8 text-center text-sm text-jood-ink/60">لا توجد حجوزات في هذا اليوم — الاستراحة متاحة.</li>}
+            {external.get(toIso(anchor)) && <li><ExternalChip names={external.get(toIso(anchor))!} /></li>}
+            {(byDay.get(toIso(anchor)) ?? []).length === 0 && !external.get(toIso(anchor)) && <li className="py-8 text-center text-sm text-jood-ink/60">لا توجد حجوزات في هذا اليوم — الاستراحة متاحة.</li>}
             {(byDay.get(toIso(anchor)) ?? []).map((b) => (
               <li key={b.id}>
                 <Link to={`/admin/bookings/${b.id}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-jood-green/10 p-3 hover:bg-jood-beige/50">
@@ -122,7 +133,10 @@ export default function CalendarPage() {
                     <button type="button" onClick={() => { setAnchor(d); setView("day"); }} className={`mb-1 grid size-6 place-items-center rounded-full text-xs ${k === toIso(today) ? "bg-jood-gold text-jood-green-950 font-semibold" : "text-jood-ink/70 hover:bg-jood-beige"}`}>
                       {d.getDate()}
                     </button>
-                    <div className="space-y-1">{list.map((b) => <Chip key={b.id} b={b} />)}</div>
+                    <div className="space-y-1">
+                      {external.get(k) && <ExternalChip names={external.get(k)!} />}
+                      {list.map((b) => <Chip key={b.id} b={b} />)}
+                    </div>
                   </div>
                 );
               })}
@@ -134,6 +148,7 @@ export default function CalendarPage() {
             <span key={s} className="flex items-center gap-1.5"><span className={`size-3 rounded ${STATUS[s].className}`} />{STATUS[s].label}</span>
           ))}
           <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-jood-ink/40" />حجز جزئي</span>
+          <span className="flex items-center gap-1.5"><span className="size-3 rounded bg-sky-100" />محجوز في موقع آخر</span>
         </div>
       </Card>
     </>

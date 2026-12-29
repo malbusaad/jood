@@ -3,11 +3,11 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { api } from "../../api/client";
 import type { BookingDetail, ResourceRef } from "../types";
-import { Button, Card, ErrorNote, Field, Loading, PageTitle, StatusBadge, dayLabel, inputClass, money, useApi, useMutation } from "../ui";
+import { Button, Card, ErrorNote, ExternalDaysNote, Field, Loading, PageTitle, StatusBadge, dayLabel, inputClass, money, useApi, useMutation } from "../ui";
 import { DISCOUNT_LABEL, previewDiscount, r2, type DiscountType } from "../manualDiscount";
 import DayChips from "./DayChips";
 
-type Q = { available: true; total: number } | { available: false; reason: string };
+type Q = { available: true; external?: { date: string; names: string[] }[]; total: number } | { available: false; reason: string };
 const EDITABLE = ["NEW", "AWAITING_PAYMENT", "AWAITING_VERIFICATION", "CONFIRMED"];
 
 /** «تعديل الحجز»: page wrapper — loads the booking, then the form. */
@@ -129,6 +129,7 @@ function EditForm({ b }: { b: BookingDetail }) {
           </div>
         </fieldset>
         {stayChanged && quote && !quote.available && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{quote.reason}</p>}
+        {stayChanged && quote?.available && <ExternalDaysNote external={quote.external} className="mt-3" />}
         {days.length > 30 && <p className="mt-2 text-sm text-red-800">أقصى عدد 30 يومًا</p>}
       </Card>
 

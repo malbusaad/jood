@@ -9,6 +9,7 @@ import { formatDateAr } from "../lib/format.js";
 import { getSetting } from "../settings/registry.js";
 import { quote, ruleApplies, type Quote } from "./pricing.js";
 import { blockedResources, lockKeysByResource, resourcesCompatible } from "./conflicts.js";
+import { externallyBlocked } from "./calendarSync.js";
 import { notifyOwner, type WhatsAppSender } from "./notifications.js";
 import type { SecretBox } from "../lib/secretBox.js";
 import { computeDiscount, findCode, redeem, type AppliedDiscount } from "./discounts.js";
@@ -133,6 +134,12 @@ export async function evaluateSelection(
     const [resourceId, days] = [...blocked.entries()][0]!;
     const name = resources.find((r) => r.id === resourceId)?.name ?? "";
     throw new HttpError(409, `${name} محجوز يوم ${formatDateAr([...days].sort()[0]!)}`);
+  }
+  // Days booked on another site (ربط التقويم) are closed to guests. The owner may still record a
+  // booking on them (often that very booking); their booking form shows a warning instead.
+  if (opts.channel === "WEBSITE") {
+    const external = [...(await externallyBlocked(db, dates)).keys()].sort();
+    if (external.length > 0) throw new HttpError(409, `محجوز يوم ${formatDateAr(external[0]!)}`);
   }
 
   return {

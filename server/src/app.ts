@@ -1,3 +1,5 @@
+import { calendarExportRouter } from "./routes/calendar.js";
+import { fetchFeed, type FeedFetcher } from "./services/calendarSync.js";
 import path from "node:path";
 import fs from "node:fs";
 import express, { type ErrorRequestHandler } from "express";
@@ -50,6 +52,8 @@ export interface AppOptions {
   lock?: LockClient | null;
   /** Encrypts door codes at rest (derived from SESSION_SECRET in production). */
   secretBox?: SecretBox;
+  /** Downloads other sites' calendars (ربط التقويم); replaced in tests. */
+  calendarFetch?: FeedFetcher;
 }
 
 export function createApp({
@@ -68,6 +72,7 @@ export function createApp({
   publicBaseUrl = "http://localhost:5173",
   lock = null,
   secretBox = makeSecretBox("development-only-secret-not-for-production", "door-codes"),
+  calendarFetch = fetchFeed,
 }: AppOptions) {
   const app = express();
   if (push) enablePushNotifications({ db, box: secretBox, ...push });
@@ -157,6 +162,7 @@ export function createApp({
     }
   });
   app.use("/api/guest", guestRouter(db, { secretBox }));
+  app.use("/api/calendar", calendarExportRouter(db));
 
   app.use("/api/auth", requireSameOrigin(allowedOrigins), loadSession(db, secureCookies));
   app.use("/api/auth", authRouter(db, { secureCookies, loginLimit }));
@@ -165,7 +171,7 @@ export function createApp({
     res.set("Cache-Control", "no-store");
     next();
   });
-  app.use("/api/admin", adminRouter(db, { whatsapp, publicBaseUrl, lock, secretBox, waConfig, waSend, push }));
+  app.use("/api/admin", adminRouter(db, { whatsapp, publicBaseUrl, lock, secretBox, waConfig, waSend, push, calendarFetch }));
 
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "المسار غير موجود" });
