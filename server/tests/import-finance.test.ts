@@ -186,7 +186,8 @@ describe("expenses and the monthly report", () => {
   it("shows booking value, money collected, expenses and net by month", async () => {
     const { agent } = await signedIn(app);
     await agent.post("/api/admin/import/commit").send({ data: await workbook() }).expect(200);
-    const year = Number(today.slice(0, 4));
+    // The year of the imported salary expense (two days ago — last year in the first days of January).
+    const year = Number(past(2).slice(0, 4));
     const r = (await agent.get(`/api/admin/reports/monthly?year=${year}`)).body;
     const all = await db.booking.findMany({ where: { status: { in: ["CONFIRMED", "COMPLETED"] } } });
     const inYear = all.filter((b) => b.startDate.getUTCFullYear() === year).reduce((s, b) => s + Number(b.totalAmount), 0);
