@@ -1,4 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+
+// The PDF maker (canvas rendering) is not available in tests: a stand-in returns a tiny PDF.
+vi.mock("html2pdf.js", () => {
+  const pdf = { internal: { getNumberOfPages: () => 1, pageSize: { getWidth: () => 210, getHeight: () => 297 } }, setPage() {}, setFontSize() {}, setTextColor() {}, text() {} };
+  const job = { set: () => job, from: () => job, toPdf: () => job, get: async () => pdf, outputPdf: async () => new Blob(["%PDF-1.4"], { type: "application/pdf" }) };
+  return { default: () => job };
+});
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import App from "../App";
@@ -1050,7 +1057,9 @@ describe("contract and WhatsApp as one ordered flow", () => {
     const api = mockAdminApi({ ...flowRoutes(state, calls), "POST /api/admin/bookings/b1/payments": () => [201, {}] }, OWNER);
     renderAt("/admin/bookings/b1");
     const steps = await screen.findByRole("list", { name: "خطوات العقد والتواصل" });
-    fireEvent.click(within(steps).getByRole("link", { name: /أرسل العقد عبر واتساب/ }));
+    // One button sends the contract PDF and the message together (on the contract page).
+    expect(within(steps).getByRole("link", { name: /أرسل العقد مع الرسالة عبر واتساب/ })).toHaveAttribute("href", "/admin/bookings/b1/contract?send=1");
+    fireEvent.click(within(steps).getByRole("link", { name: "أو أرسل الرسالة فقط" }));
     await waitFor(() => expect(calls[0]?.body).toEqual({ contractSent: true }));
     // Once the contract is sent, the next step (the rest) opens by itself.
     const ask = await within(steps).findByRole("link", { name: /أرسل المطالبة بالمتبقي/ });
@@ -1060,6 +1069,32 @@ describe("contract and WhatsApp as one ordered flow", () => {
       { method: "BANK_TRANSFER", purpose: "BOOKING", amount: 600, note: "المتبقي" },
       { method: "BANK_TRANSFER", purpose: "SECURITY_DEPOSIT", amount: 500, note: "التأمين" },
     ]));
+  });
+
+  it("the contract page sends the PDF and the message together in one share, then marks it sent", async () => {
+    const state = booking({ status: "CONFIRMED", statusLabel: "مؤكد", paid: "600.00", payment: { ...summary("600.00", "500.00") }, allowedTransitions: ["CANCELLED"] });
+    const calls: { body?: unknown }[] = [];
+    const contract = { reference: "JD-000007", guestName: "x", guestPhone: "966500000000", blocks: [{ type: "heading", level: 1, text: "عقد" }], warnings: [] };
+    mockAdminApi({ ...flowRoutes(state, calls), "GET /api/admin/bookings/b1/contract": () => [200, contract] }, OWNER);
+    const shared: ShareData[] = [];
+    const copied: string[] = [];
+    const nav = Object.create(navigator, {
+      canShare: { value: () => true },
+      share: { value: async (d: ShareData) => void shared.push(d) },
+      clipboard: { value: { writeText: async (t: string) => void copied.push(t) } },
+    });
+    vi.stubGlobal("navigator", nav);
+    renderAt("/admin/bookings/b1/contract?send=1");
+    const send = await screen.findByRole("button", { name: /أرسل العقد مع الرسالة/ });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    await waitFor(() => expect(calls[0]?.body).toEqual({ contractSent: true }));
+    expect(shared).toHaveLength(1);
+    expect(shared[0]!.files![0]!.name).toBe("Jood-contract-JD-000007.pdf");
+    expect(shared[0]!.text).toContain("وصلنا العربون لحجزك رقم JD-000007");
+    expect(copied[0]).toBe(shared[0]!.text);
+    expect(await screen.findByText(/تم تسجيل إرسال العقد/)).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("skips the balance step when everything is paid", async () => {

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
-import { Link, useParams } from "react-router";
-import { ArrowRight, Download, Printer, Share2 } from "lucide-react";
-import type { Contract, ContractBlock } from "../types";
-import { Button, ErrorNote, Loading, useApi } from "../ui";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
+import { ArrowRight, CheckCircle2, Download, MessageCircle, Printer, Share2 } from "lucide-react";
+import type { BookingDetail, Contract, ContractBlock } from "../types";
+import { Button, ErrorNote, Loading, useApi, useMutation } from "../ui";
+import { waLink, waMessages } from "../whatsapp";
 
 /**
  * The contract document uses its own plain hex colours (see CONTRACT_CSS), not Tailwind colour
@@ -271,8 +272,16 @@ export default function ContractPage() {
   const { id } = useParams();
   const { data: c, error, loading } = useApi<Contract>(`/api/admin/bookings/${id}/contract`);
   const pageRef = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState<"pdf" | "share" | null>(null);
+  const [busy, setBusy] = useState<"pdf" | "share" | "send" | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  // The booking, for the WhatsApp message sent with the contract (welcome, booking number, deposit received).
+  const { data: booking, reload: reloadBooking } = useApi<BookingDetail>(`/api/admin/bookings/${id}`);
+  const [params] = useSearchParams();
+  const sendMode = params.get("send") === "1";
+  const m = useMutation();
+  /** The PDF, made in advance so «send» opens the share menu at once (phones refuse it after a long wait). */
+  const [ready, setReady] = useState<File | null>(null);
+  const [sent, setSent] = useState(false);
 
   async function makePdf(): Promise<Blob> {
     // Rendered by the browser, so Arabic letters join and lines run right-to-left correctly.
@@ -329,6 +338,62 @@ export default function ContractPage() {
   }
 
   const canShareFiles = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
+  const message = booking ? (waMessages(booking).find((x) => x.key === "contract")?.text ?? "") : "";
+
+  // Prepare the PDF once the contract (and its fonts) are on the page.
+  useEffect(() => {
+    if (!c || !canShareFiles) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await document.fonts?.ready;
+        const blob = await makePdf();
+        if (!cancelled) setReady(new File([blob], fileName, { type: "application/pdf" }));
+      } catch (err) {
+        console.error("[pdf]", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c]);
+
+  async function markSent() {
+    setSent(true);
+    if (booking && !booking.contractSentAt) {
+      await m.run(`/api/admin/bookings/${booking.id}`, "PATCH", { contractSent: true });
+      reloadBooking();
+    }
+  }
+
+  /**
+   * «أرسل العقد مع الرسالة»: one share to WhatsApp carrying the PDF and the message together.
+   * The message is also copied, in case the chosen app keeps only the file (then paste it as the caption).
+   */
+  async function sendBoth() {
+    setPdfError(null);
+    setBusy("send");
+    void navigator.clipboard?.writeText(message).catch(() => undefined);
+    try {
+      const file = ready ?? new File([await makePdf()], fileName, { type: "application/pdf" });
+      if (!navigator.canShare?.({ files: [file], text: message })) throw new Error("unsupported");
+      await navigator.share({ files: [file], text: message });
+      await markSent();
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") setPdfError("تعذر فتح المشاركة. استخدم «تنزيل العقد وفتح واتساب».");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** Computers (no file sharing): downloads the PDF and opens the guest's chat with the message written. */
+  async function downloadAndOpen() {
+    const phone = booking?.guest.phone ?? null;
+    window.open(waLink(phone, message), "_blank", "noopener");
+    await download();
+    await markSent();
+  }
 
   async function share() {
     setBusy("share");
@@ -354,12 +419,21 @@ export default function ContractPage() {
           <ArrowRight aria-hidden className="size-4" /> العودة إلى الحجز
         </Link>
         <div className="flex flex-wrap gap-2">
+          {booking && message && (canShareFiles ? (
+            <Button busy={busy === "send" || !ready} disabled={busy !== null || !ready} onClick={sendBoth}>
+              <MessageCircle aria-hidden className="size-4" /> {ready ? "أرسل العقد مع الرسالة" : "جاري تجهيز العقد…"}
+            </Button>
+          ) : (
+            <Button busy={busy === "pdf"} disabled={busy !== null} onClick={downloadAndOpen}>
+              <MessageCircle aria-hidden className="size-4" /> تنزيل العقد وفتح واتساب
+            </Button>
+          ))}
           {canShareFiles && (
-            <Button busy={busy === "share"} onClick={share}>
-              <Share2 aria-hidden className="size-4" /> مشاركة (واتساب)
+            <Button variant="secondary" busy={busy === "share"} onClick={share}>
+              <Share2 aria-hidden className="size-4" /> مشاركة الملف فقط
             </Button>
           )}
-          <Button variant={canShareFiles ? "secondary" : "primary"} busy={busy === "pdf"} onClick={download}>
+          <Button variant="secondary" busy={busy === "pdf"} onClick={download}>
             <Download aria-hidden className="size-4" /> تنزيل PDF
           </Button>
           <Button variant="secondary" onClick={() => window.print()}>
@@ -371,7 +445,23 @@ export default function ContractPage() {
         {c.warnings.map((w) => (
           <p key={w} className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">تنبيه: {w}</p>
         ))}
-        <ErrorNote>{pdfError}</ErrorNote>
+        {booking && message && (sendMode || sent) && (
+          <div className={`rounded-xl px-4 py-3 text-sm ${sent ? "bg-emerald-50 text-emerald-900" : "bg-jood-beige text-jood-ink/80"}`} role="status">
+            {sent ? (
+              <p className="flex items-center gap-2">
+                <CheckCircle2 aria-hidden className="size-4 shrink-0" /> تم تسجيل إرسال العقد. إذا وصل الملف بدون الرسالة، فالرسالة منسوخة: الصقها في المحادثة.
+              </p>
+            ) : (
+              <p>
+                {canShareFiles
+                  ? "اضغط «أرسل العقد مع الرسالة» ثم اختر واتساب ومحادثة الضيف: يُرسل ملف العقد والرسالة معًا."
+                  : "اضغط «تنزيل العقد وفتح واتساب»: تُفتح محادثة الضيف والرسالة مكتوبة، ثم أرفق ملف العقد الذي نزل."}
+              </p>
+            )}
+            {!sent && <p className="mt-1 whitespace-pre-line text-xs text-jood-ink/60">{message}</p>}
+          </div>
+        )}
+        <ErrorNote>{pdfError ?? m.error}</ErrorNote>
       </div>
 
       <div className="mx-auto mt-4 max-w-[210mm] bg-white shadow-lg print:mt-0 print:shadow-none">

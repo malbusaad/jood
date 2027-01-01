@@ -28,7 +28,7 @@ export default function ContractFlowCard({ b, busy, patch, onChange }: { b: Book
   const steps: Step[] = [
     { key: "deposit", title: "المطالبة بدفع العربون", done: confirmed || Number(b.paid) > 0 },
     { key: "confirm", title: "تسجيل العربون وتأكيد الحجز", done: confirmed, at: b.confirmedAt },
-    { key: "contract", title: "إرسال العقد PDF", done: Boolean(b.contractSentAt), at: b.contractSentAt, hint: "نزّل العقد PDF وأرفقه في المحادثة" },
+    { key: "contract", title: "إرسال العقد PDF", done: Boolean(b.contractSentAt), at: b.contractSentAt, hint: "ملف العقد والرسالة يُرسلان معًا" },
     { key: "balance", title: "المطالبة بالمتبقي والتأمين", done: settled, hint: settled ? undefined : "إن لم يُسدَّد بعد" },
     { key: "portal", title: "إرسال رابط البوابة", done: Boolean(activeLink), at: activeLink?.createdAt },
   ];
@@ -58,10 +58,15 @@ export default function ContractFlowCard({ b, busy, patch, onChange }: { b: Book
       case "contract":
         return confirmed && !b.contractSentAt ? (
           <>
-            <Link to={`/admin/bookings/${b.id}/contract`} className="mt-2 flex items-center justify-center gap-2 rounded-xl border border-jood-green/25 px-4 py-2 text-sm text-jood-green hover:bg-jood-green/5">
-              <FileText aria-hidden className="size-4" /> تنزيل العقد PDF
+            {/* The contract PDF and the message (welcome, booking number, deposit received) go together, in one send. */}
+            <Link to={`/admin/bookings/${b.id}/contract?send=1`} className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#1f7a4d] px-4 py-2.5 text-sm text-white hover:bg-[#19663f]">
+              <MessageCircle aria-hidden className="size-4" /> أرسل العقد مع الرسالة عبر واتساب
             </Link>
-            {wa("contract", "أرسل العقد عبر واتساب", () => void patch({ contractSent: true }))}
+            {phone && (
+              <a href={waLink(phone, msg.contract)} target="_blank" rel="noopener noreferrer" onClick={() => void patch({ contractSent: true })} className="mt-1.5 block text-center text-xs text-jood-ink/60 underline">
+                أو أرسل الرسالة فقط
+              </a>
+            )}
           </>
         ) : null;
       case "balance":
